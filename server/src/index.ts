@@ -8,6 +8,7 @@ import { HEDERA_TESTNET } from "../../shared/src/networks.ts"
 import { approvalRoutes } from "./approvals.ts"
 import { loadConfig, publicBaseUrl, type ServerConfig } from "./config.ts"
 import { memoryStore, postgresStore } from "./db/store.ts"
+import { forwarder } from "./forward.ts"
 import {
   hashKey,
   resendMailer,
@@ -123,7 +124,16 @@ export function createApp(
   return app
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain = import.meta.url === `file://${process.argv[1]}`
+
+if (isMain && process.env.FORWARD_TO) {
+  // Moving hosts: pass every request on to the new deployment, unchanged.
+  serve({
+    fetch: forwarder(process.env.FORWARD_TO),
+    port: Number(process.env.PORT ?? 8787),
+  })
+  console.log(`forwarding every request to ${process.env.FORWARD_TO}`)
+} else if (isMain) {
   const env = process.env
   const config =
     env.SERVICE_OWNER_HEDERA_ACCOUNT_ID || env.SERVICE_OWNER_PRIVATE_KEY
