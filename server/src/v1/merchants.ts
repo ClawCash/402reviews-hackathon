@@ -60,6 +60,8 @@ function providerKeyView(key: ProviderKey) {
 // $0.50 for an API, one call to each endpoint picked.
 export const SEED_MAX_PRICE_USD = 0.05
 export const SEED_MAX_ENDPOINTS = 10
+// Room for a line per endpoint on what to try it on.
+export const SEED_NOTES_MAX = 2000
 
 // Where a domain can show a claim's code. Names are about the job, not the
 // brand, and more can be added later without breaking verified claims.
@@ -764,7 +766,7 @@ export function merchantRoutes(deps: {
 
   app.post(
     "/claims/:domain/seeding",
-    bodyLimit({ maxSize: 8192 }),
+    bodyLimit({ maxSize: 16_384 }),
     async (c) => {
       const found = await verifiedClaim(c)
       if ("error" in found) return found.error
@@ -776,12 +778,17 @@ export function merchantRoutes(deps: {
             .array(z.string().trim().min(1).max(500))
             .max(SEED_MAX_ENDPOINTS)
             .default([]),
-          notes: z.string().trim().max(1000).optional(),
+          notes: z.string().trim().max(SEED_NOTES_MAX).optional(),
         })
         .safeParse((await c.req.json().catch(() => null)) ?? {})
       if (!body.success) {
+        const notes = body.error.issues.some((issue) => issue.path[0] === "notes")
         return c.json(
-          { error: `List up to ${SEED_MAX_ENDPOINTS} endpoint URLs to seed` },
+          {
+            error: notes
+              ? `Keep notes to ${SEED_NOTES_MAX.toLocaleString("en-US")} characters`
+              : `List up to ${SEED_MAX_ENDPOINTS} endpoint URLs to seed`,
+          },
           400
         )
       }

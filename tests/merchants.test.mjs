@@ -364,9 +364,15 @@ test("listed endpoints must be cheap, paid and on the claimed domain", async () 
   assert.equal(tooMany.status, 400)
   assert.match((await tooMany.json()).error, /up to 10/)
 
+  // Long notes are refused by name, not cut short or blamed on endpoints.
+  const wordy = await seed(["https://api.example.com/cheap"], "x".repeat(2001))
+  assert.equal(wordy.status, 400)
+  assert.match((await wordy.json()).error, /Keep notes to 2,000 characters/)
+
+  // A full 2,000 characters fits, even in two-byte letters.
   const ok = await seed(
     ["https://api.example.com/cheap", "https://api.example.com/also-cheap"],
-    "Try the search workflow"
+    "Try the search workflow. " + "é".repeat(1975)
   )
   assert.equal(ok.status, 201)
   assert.deepEqual(

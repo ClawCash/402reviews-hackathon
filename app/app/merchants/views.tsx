@@ -566,6 +566,9 @@ function Pointers({ pointers }: { pointers: Pointer[] }) {
   )
 }
 
+// Matches SEED_NOTES_MAX on the server.
+const NOTES_MAX = 2000
+
 const SEED_STATUS: Record<SeedingRequest["status"], { label: string; tone: BadgeTone }> = {
   open: { label: "Requested", tone: "info" },
   seeded: { label: "Seeded", tone: "success" },
@@ -978,6 +981,10 @@ export function SeedingView({
   const blocked = all.filter((endpoint) => endpoint.problem)
   const chosen = all.filter((endpoint) => picked.has(endpoint.url))
   const total = chosen.reduce((sum, endpoint) => sum + (endpoint.price_usd ?? 0), 0)
+  // No maxLength on the box: it cut long pastes off without a word. A count
+  // and an error say it instead, and nothing is lost.
+  const notesLength = notes.trim().length
+  const notesOver = notesLength > NOTES_MAX
   const firstMax = seedable.slice(0, max)
   const allPicked = firstMax.length > 0 && firstMax.every((endpoint) => picked.has(endpoint.url))
   const somePicked = chosen.length > 0
@@ -1177,7 +1184,8 @@ export function SeedingView({
                 <Textarea
                   label="Notes for us"
                   placeholder="Which task to try each endpoint on, or an input that shows it off."
-                  maxLength={1000}
+                  description={notesOver ? undefined : `${notesLength.toLocaleString("en-US")} of ${NOTES_MAX.toLocaleString("en-US")} characters`}
+                  error={notesOver ? `${(notesLength - NOTES_MAX).toLocaleString("en-US")} characters over the ${NOTES_MAX.toLocaleString("en-US")} limit` : undefined}
                   rows={3}
                   value={notes}
                   onChange={(event) => {
@@ -1185,7 +1193,7 @@ export function SeedingView({
                     setState("idle")
                   }}
                 />
-                <Button onClick={send} loading={state === "busy"} disabled={chosen.length === 0 || state === "sent"}>
+                <Button onClick={send} loading={state === "busy"} disabled={chosen.length === 0 || notesOver || state === "sent"}>
                   {state === "sent" ? sentLabel : request ? "Update request" : "Request seeding"}
                 </Button>
               </>
