@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "audit-app",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "RECEIPTS_API_URL=${RECEIPTS_API_URL:-http://localhost:8790} npm run dev -w app -- --port 3100"
+      ],
+      "port": 3100
+    }
+  ]
+}
