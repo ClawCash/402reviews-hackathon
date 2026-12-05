@@ -9,6 +9,7 @@
 //   npm run demo -- --agent a --ignore-reviews
 //   npm run demo -- --agent b --review
 
+import { pathToFileURL } from "node:url"
 import { readFileSync } from "node:fs"
 import { parseArgs, styleText } from "node:util"
 import qrcode from "qrcode-terminal"
@@ -344,7 +345,7 @@ export async function runDemoAgent(
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { values } = parseArgs({
     options: {
       agent: { type: "string", default: "b" },

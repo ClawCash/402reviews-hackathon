@@ -4,6 +4,7 @@
 //   npm run wallet:new                              print address and private key
 //   npm run wallet:new -- --save AGENT_A_PRIVATE_KEY  write the key to .env, print only the address
 
+import { pathToFileURL } from "node:url"
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
@@ -56,7 +57,7 @@ function main() {
   )
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     main()
   } catch (error) {
