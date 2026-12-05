@@ -374,18 +374,15 @@ export function checkClaim(receipt: Receipt, claim: ReviewClaim): string[] {
   const problems: string[] = []
   const worked = receipt.status >= 200 && receipt.status < 300
   const delivered = worked && receipt.bytes > 0
-  if (
-    claim.output_hash &&
-    claim.output_hash.toLowerCase() !== receipt.response_hash
-  ) {
-    problems.push("output_hash differs from the receipt")
-  }
-  if (
-    claim.output_status !== undefined &&
-    claim.output_status !== receipt.status
-  ) {
+  // The headline contradictions first, then the individual facts.
+  if (delivered && claim.problems?.includes("paid_no_result")) {
     problems.push(
-      `output_status ${claim.output_status} but the receipt says ${receipt.status}`
+      `It says nothing came back, but the seller's receipt shows HTTP ${receipt.status} with ${count(receipt.bytes)} bytes`
+    )
+  }
+  if (!delivered && (claim.result === "full" || claim.result === "partial")) {
+    problems.push(
+      "It claims a result, but the seller's receipt shows a failed or empty response"
     )
   }
   if (
@@ -393,18 +390,27 @@ export function checkClaim(receipt: Receipt, claim: ReviewClaim): string[] {
     claim.output_bytes !== receipt.bytes
   ) {
     problems.push(
-      `output_bytes ${claim.output_bytes} but the receipt says ${receipt.bytes}`
+      `It says ${count(claim.output_bytes)} bytes came back; the receipt says ${count(receipt.bytes)}`
     )
   }
-  if (delivered && claim.problems?.includes("paid_no_result")) {
+  if (
+    claim.output_status !== undefined &&
+    claim.output_status !== receipt.status
+  ) {
     problems.push(
-      `Claims nothing was returned, but the receipt shows HTTP ${receipt.status} with ${receipt.bytes} bytes`
+      `It says HTTP ${claim.output_status}; the receipt says HTTP ${receipt.status}`
     )
   }
-  if (!delivered && (claim.result === "full" || claim.result === "partial")) {
-    problems.push(
-      "Claims a result, but the receipt shows a failed or empty response"
-    )
+  if (
+    claim.output_hash &&
+    claim.output_hash.toLowerCase() !== receipt.response_hash
+  ) {
+    problems.push(RESPONSE_NOT_ON_RECEIPT)
   }
   return problems
 }
+
+export const RESPONSE_NOT_ON_RECEIPT =
+  "The response it describes isn't the one on the receipt"
+
+const count = (n: number) => n.toLocaleString("en-US")

@@ -28,7 +28,9 @@
     "demo": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types scripts/demo/agent.ts",
     "hcs:topics": "node --env-file-if-exists=.env --experimental-strip-types scripts/hcs-topics.ts",
     "receipts:backfill": "node --env-file-if-exists=.env --experimental-strip-types scripts/backfill-receipts.ts",
-    "demo:receipts": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types scripts/demo/receipts.ts"
+    "demo:receipts": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types scripts/demo/receipts.ts",
+    "demo:bad-agent": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types scripts/demo/bad-agent.ts",
+    "demo:honest-agent": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types scripts/demo/honest-agent.ts"
   },
   "devDependencies": {
     "@types/node": "^22",

@@ -52,18 +52,20 @@ Who raises a challenge doesn't matter; the evidence does. A review that contradi
 
 ### What happens in the demo
 
-Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **API B** returns the whole page. **API A**
-cuts the text off at 600 characters and still says the page is complete: an honest flaw.
+Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **The honest seller's API** returns the whole
+page. **The competitor's API** cuts the text off at 600 characters and still says the page is complete: an honest flaw.
 
-1. An honest agent pays API A and gets the page plus a signed receipt.
-2. It reviews A as "partial, incomplete". The review and its receipt hash go to HCS.
-3. A rival agent pays API B, gets the whole page, then posts "charged, nothing returned". With the receipt attached
-   it's refused. Hiding the receipt, it's accepted, marked unsigned.
-4. The seller challenges it on HCS with the receipt it signed. The rival's CLI reveals the response. The resolver
-   overturns the review and posts why.
-5. `reviews verify` checks both reviews against Hedera, without trusting our server.
+The presenter uses three screens:
 
-True reviews survive a challenge and false ones don't, whichever way they lean.
+| Screen | Who | What happens |
+| --- | --- | --- |
+| Terminal: `npm run demo:bad-agent` | The competitor's agent | Buys one call from the honest seller and posts "charged, nothing returned". With the receipt attached it's refused; hiding the receipt, it's accepted, marked unsigned. Then it waits. |
+| Browser: [/seller](https://402reviews-hackathon.vercel.app/seller) | The honest seller | Sees the fake review and clicks **Challenge with our receipt**. The dashboard posts the challenge to HCS with the receipt it signed. |
+| Terminal (same) | The competitor's agent | Gets "Challenged! Submit proof". On Enter its CLI reveals the response it really got. The resolver overturns the review and posts why to HCS. |
+| Terminal: `npm run demo:honest-agent` | A customer's agent | Buys from the competitor's API and reviews it "partial: cut the page off at 600 characters". Backed by the receipt, the honest negative review stands. |
+
+Every step shows up on the [audit page](https://402reviews-hackathon.vercel.app/audit) and on HashScan. True reviews
+survive a challenge and false ones don't, whichever way they lean.
 
 ### Old vs new
 
@@ -123,8 +125,10 @@ cp .env.example .env              # fill in the receipts section
 npm run hcs:topics                # creates the three topics; paste the IDs into .env
 npm run dev:server                # API, demo sellers and resolver on :8787
 npm run receipts:backfill         # loads the live reviews into the receipts topic
-npm run demo:receipts             # the five steps; add --server <url> for a deployment
-npm test                          # 331 tests, including the whole loop over a fake ledger and fake HCS
+npm run demo:bad-agent            # the competitor's agent; challenge it from /seller
+npm run demo:honest-agent         # a customer's agent
+npm run demo:receipts             # or the whole story in one run, no browser needed
+npm test                          # 334 tests, including the whole loop over a fake ledger and fake HCS
 ```
 
 ### Where the new code is
@@ -139,9 +143,11 @@ npm test                          # 331 tests, including the whole loop over a f
 | Receipts API (`/receipts`) | [server/src/receipts/](server/src/receipts/) |
 | Resolver and its rules | [server/src/resolver/](server/src/resolver/) |
 | Demo page APIs and safe fetching | [server/src/pages.ts](server/src/pages.ts) |
+| Seller dashboard with the Challenge button | [app/app/seller/](app/app/seller/), [app/lib/seller.ts](app/lib/seller.ts) |
 | CLI: `pay` capture, `post`, `challenge`, `reveal`, `verify` | [cli/src/commands/pay.ts](cli/src/commands/pay.ts), [cli/src/commands/receipts.ts](cli/src/commands/receipts.ts) |
 | Audit pages | [app/app/audit/](app/app/audit/) |
-| Topics, backfill, demo | [scripts/hcs-topics.ts](scripts/hcs-topics.ts), [scripts/backfill-receipts.ts](scripts/backfill-receipts.ts), [scripts/demo/receipts.ts](scripts/demo/receipts.ts) |
+| Topics, backfill | [scripts/hcs-topics.ts](scripts/hcs-topics.ts), [scripts/backfill-receipts.ts](scripts/backfill-receipts.ts) |
+| Demo scripts | [scripts/demo/bad-agent.ts](scripts/demo/bad-agent.ts), [scripts/demo/honest-agent.ts](scripts/demo/honest-agent.ts), [scripts/demo/receipts.ts](scripts/demo/receipts.ts), [scripts/demo/kit.ts](scripts/demo/kit.ts) |
 | Tests | [tests/receipt.test.mjs](tests/receipt.test.mjs), [tests/receipts-seller.test.mjs](tests/receipts-seller.test.mjs), [tests/receipts-loop.test.mjs](tests/receipts-loop.test.mjs), [tests/pages.test.mjs](tests/pages.test.mjs) |
 
 ### What receipts don't prove

@@ -1,163 +1,64 @@
-// The receipts demo, end to end against a running server:
+// The whole receipts demo in one run, told as a story. For a live
+// presentation with the seller's dashboard, use demo:bad-agent and
+// demo:honest-agent instead.
 //
-//   1. An honest agent pays demo page API A to extract a web page, and gets a
-//      signed receipt. API A cuts the text off but says the page is complete.
-//   2. Its review and receipt go to the HCS receipts topic.
-//   3. A rival agent pays API B, then tries a false "charged, nothing returned"
-//      review. With the receipt attached it's refused; hiding the receipt, it
-//      gets in, marked unsigned.
-//   4. The seller challenges it with the receipt it signed; the rival's CLI
-//      reveals the response; the resolver overturns the review.
-//   5. `reviews verify` reads the outcome back from Hedera.
+// Two page-extraction APIs, $0.01 a call in USDC on Hedera testnet:
+//   - the honest seller's API returns the whole page;
+//   - the competitor's API cuts the page short but says it's complete.
 //
-//   npm run demo:receipts -- [--server http://localhost:8787] [--honest a] [--rival b] [--page <url>]
+//   1. A customer's agent buys a call from the competitor's API.
+//   2. It reviews it honestly; the review and receipt go on Hedera (HCS).
+//   3. The competitor's agent buys a call from the honest seller and posts
+//      "charged, nothing returned", hiding the receipt.
+//   4. The honest seller challenges it with its signed receipt; the
+//      competitor's CLI reveals the response; the resolver overturns it.
+//   5. Anyone checks both reviews against Hedera.
+//
+//   npm run demo:receipts -- [--server <url>] [--customer a] [--competitor b] [--page <url>]
 import { pathToFileURL } from "node:url"
-import { parseArgs, styleText } from "node:util"
-import { run } from "../../cli/src/index.ts"
-import type { CliDeps } from "../../cli/src/deps.ts"
-import { loadAgent } from "../../cli/src/agent.ts"
-import { listInteractions } from "../../cli/src/interactions.ts"
-import { hashResponse } from "../../shared/src/receipt.ts"
-import {
-  reviewSigningMessage,
-  type ReviewSubmission,
-} from "../../shared/src/receipt-review.ts"
+import { parseArgs } from "node:util"
+import { DEMO_PAGE, type DemoDeps, kit } from "./kit.ts"
 
-const TASK = "web-extraction"
-// A long, stable public page, so API A's cut-off shows.
-export const DEMO_PAGE =
-  "https://en.wikipedia.org/wiki/List_of_HTTP_status_codes"
-
-// One line on what the API returned, from the response body.
-function returned(stdout: string) {
-  try {
-    const page = JSON.parse(stdout) as {
-      text?: string
-      truncated?: boolean
-      title?: string
-    }
-    return `Returned "${page.title}": ${page.text?.length ?? 0} characters of text, truncated: ${page.truncated}`
-  } catch {
-    return ""
-  }
-}
+export { DEMO_PAGE }
 
 export async function runReceiptsDemo(
   options: {
     server: string
-    honest: string
-    rival: string
+    // Wallet names: AGENT_<NAME>_PRIVATE_KEY.
+    customer: string
+    competitor: string
     pauseMs?: number
     retryMs?: number
     page?: string
   },
-  deps: Omit<CliDeps, "stdout" | "stderr">,
+  deps: DemoDeps,
   say: (text: string) => void
 ) {
-  const server = options.server.replace(/\/$/, "")
-  const out: { stdout: string; stderr: string } = { stdout: "", stderr: "" }
-  const cli = async (...argv: string[]) => {
-    out.stdout = ""
-    out.stderr = ""
-    const code = await run(argv, {
-      ...deps,
-      env: { ...deps.env, RECEIPTS_SERVER: server },
-      stdout: (t) => (out.stdout += t),
-      stderr: (t) => (out.stderr += t),
-    })
-    return { code, stdout: out.stdout, stderr: out.stderr }
-  }
-  const step = (n: number, title: string) =>
-    say(`\n${styleText("bold", `${n}. ${title}`)}`)
-  const show = (text: string) =>
-    say(
-      text
-        .trim()
-        .split("\n")
-        .map((l) => `   ${l}`)
-        .join("\n")
-    )
+  const k = kit(options.server, deps, say)
+  const { ui } = k
   const pause = () => new Promise((r) => setTimeout(r, options.pauseMs ?? 0))
-  const newest = (since: Set<string>) => {
-    const fresh = listInteractions(deps.env).filter((i) => !since.has(i.id))
-    if (!fresh.length) throw new Error("The paid call wasn't recorded")
-    return fresh.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)!
-  }
-  const known = () => new Set(listInteractions(deps.env).map((i) => i.id))
-  const body = JSON.stringify({ url: options.page ?? DEMO_PAGE })
 
-  step(
-    1,
-    "An honest agent pays page API A to extract a web page, with a signed receipt"
+  ui.title(
+    "Two web-page extraction APIs, $0.01 a call in USDC on Hedera testnet:"
   )
-  let before = known()
-  let r = await cli(
-    "pay",
-    `${server}/a/pages/extract`,
-    "--agent",
-    options.honest,
-    "--json",
-    body
-  )
-  if (r.code !== 0) throw new Error(r.stderr)
-  show(`${returned(r.stdout)}\n${r.stderr}`)
-  const honestCall = newest(before)
+  say("   • The honest seller's API returns the whole page.")
+  say("   • The competitor's API cuts the page short, but says it's complete.")
+
+  ui.step(1, "A customer's agent buys one call from the competitor's API")
+  ui.step(2, "...and reviews it honestly")
+  const honestReview = await k.honestReview(options.customer, options.page)
+  const honest = await k.audit(honestReview)
+  if (honest.hcs) ui.ok("Recorded on Hedera, so nobody can change it later")
+  ui.link("On HashScan", honest.hcs?.url)
   await pause()
 
-  step(2, "Its review and receipt are recorded on Hedera")
-  r = await cli(
-    "post",
-    honestCall.id,
-    "--task",
-    TASK,
-    "--result",
-    "partial",
-    "--problems",
-    "incomplete",
-    "--note",
-    "Cut the text off after 600 characters but said the page was complete"
-  )
-  if (r.code !== 0) throw new Error(r.stderr)
-  const honestReview = r.stdout.trim()
-  show(r.stderr)
+  ui.step(3, "The competitor attacks the honest seller with a fake review")
+  const lie = await k.fakeReview(options.competitor, options.page)
+  ui.link("On HashScan", lie.hcs?.url)
   await pause()
 
-  step(3, `A rival agent pays API B, then posts "charged, nothing returned"`)
-  before = known()
-  r = await cli(
-    "pay",
-    `${server}/b/pages/extract`,
-    "--agent",
-    options.rival,
-    "--json",
-    body
-  )
-  if (r.code !== 0) throw new Error(r.stderr)
-  show(`${returned(r.stdout)}\n${r.stderr.split("\n").slice(0, 3).join("\n")}`)
-  const rivalCall = newest(before)
-  r = await cli(
-    "post",
-    rivalCall.id,
-    "--task",
-    TASK,
-    "--result",
-    "none",
-    "--problems",
-    "paid_no_result"
-  )
-  show(`With the receipt attached: refused.\n${r.stderr}`)
-  const lie = await postHidingReceipt(server, rivalCall, options.rival, deps)
-  show(
-    `Hiding the receipt: accepted, marked ${lie.signed}.\n` +
-      `Review ${lie.id}\nOn Hedera: ${lie.hcs?.url ?? "(HCS not configured)"}`
-  )
-  await pause()
-
-  step(
-    4,
-    "The seller challenges it; the rival's CLI reveals; the resolver decides"
-  )
-  r = await cli(
+  ui.step(4, "The honest seller challenges the fake review")
+  const r = await k.cli(
     "challenge",
     lie.id,
     "--reason",
@@ -166,62 +67,29 @@ export async function runReceiptsDemo(
     "seller"
   )
   if (r.code !== 0) throw new Error(r.stderr)
-  show(r.stderr)
-  // Normally the server answers once the challenge is open; if the mirror
-  // node is slow, keep checking for up to 30 seconds.
-  for (let i = 0; i < 15; i++) {
-    r = await cli("reveal", "--agent", options.rival)
-    if (r.stderr.trim()) break
-    await new Promise((resolve) => setTimeout(resolve, options.retryMs ?? 2000))
+  ui.ok(
+    "Challenge posted on Hedera, with the receipt the seller signed for that payment"
+  )
+  ui.link("On HashScan", /https:\/\/\S+/.exec(r.stderr)?.[0])
+  ui.note("The competitor's agent now has to show what it actually received.")
+  const bytes = await k.reveal(options.competitor, lie.id, options.retryMs)
+  if (bytes !== null) {
+    ui.ok(
+      `Its CLI revealed the saved response (${bytes.toLocaleString("en-US")} bytes) to the resolver`
+    )
+  } else {
+    ui.warn("No reveal reached the resolver in time")
   }
-  show(r.stderr || "No open challenge reached the resolver in time.")
+  k.showDecision(await k.audit(lie.id))
   await pause()
 
-  step(5, "Anyone can check the outcome against Hedera")
-  r = await cli("verify", lie.id)
-  show(r.stdout)
-  r = await cli("verify", honestReview)
-  show(r.stdout)
+  ui.step(
+    5,
+    "Anyone can check both reviews against Hedera, without trusting 402reviews"
+  )
+  await k.verify("The fake review", lie.id)
+  await k.verify("The honest review", honestReview)
   return { honestReview, lie: lie.id }
-}
-
-// What a dishonest agent does by hand: sign a review that hides the receipt
-// and commits to an empty response.
-async function postHidingReceipt(
-  server: string,
-  call: ReturnType<typeof listInteractions>[number],
-  agentName: string,
-  deps: Omit<CliDeps, "stdout" | "stderr">
-) {
-  if (!call.price || !call.settlement)
-    throw new Error("The rival's call wasn't paid")
-  const submission: ReviewSubmission = {
-    url: call.request.endpoint,
-    task: TASK,
-    claim: { result: "none", problems: ["paid_no_result"], output_bytes: 0 },
-    payment: {
-      network: call.price.network,
-      tx: call.settlement.transaction,
-      payer: call.agent.accountId,
-      pay_to: call.price.payTo,
-      amount: call.price.amount,
-      asset: call.price.asset,
-    },
-    response_hash: hashResponse(""),
-    request_hash: null,
-    receipt: null,
-  }
-  const signature = await loadAgent(agentName, deps.env).account.signMessage({
-    message: reviewSigningMessage(submission),
-  })
-  const res = await deps.fetch(`${server}/receipts/reviews`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ submission, signature }),
-  })
-  const json = (await res.json()) as Record<string, any>
-  if (!res.ok) throw new Error(`The rival's review was refused: ${json.error}`)
-  return json
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -231,8 +99,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         type: "string",
         default: process.env.RECEIPTS_SERVER ?? "http://localhost:8787",
       },
-      honest: { type: "string", default: "a" },
-      rival: { type: "string", default: "b" },
+      customer: { type: "string", default: "a" },
+      competitor: { type: "string", default: "b" },
       page: { type: "string", default: DEMO_PAGE },
       pause: { type: "string", default: "1500" },
     },
@@ -241,8 +109,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   await runReceiptsDemo(
     {
       server: values.server!,
-      honest: values.honest!,
-      rival: values.rival!,
+      customer: values.customer!,
+      competitor: values.competitor!,
       page: values.page,
       pauseMs: Number(values.pause),
     },

@@ -82,7 +82,7 @@ const deps = {
   stderr: () => {},
 }
 const result = await runReceiptsDemo(
-  { server: BASE, honest: "honest", rival: "rival" },
+  { server: BASE, customer: "honest", competitor: "rival" },
   deps,
   () => {}
 )
@@ -125,8 +125,12 @@ await run(
   ],
   deps
 )
+// A fresh fake review nobody has challenged yet, for the seller dashboard.
+const { kit } = await import(`${R}/scripts/demo/kit.ts`)
+const pending = await kit(BASE, deps, () => {}).fakeReview("rival")
 
 serve({ fetch: app.fetch, port: 8790 })
+console.log(`unchallenged fake review: ${pending.id}`)
 console.log(
   `fixture ready on http://localhost:8790 honest=${result.honestReview} lie=${result.lie}`
 )

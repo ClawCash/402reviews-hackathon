@@ -25,7 +25,7 @@ const DESCRIPTION =
 export const PAGE_APIS: PageApi[] = [
   {
     id: "a",
-    name: "Demo Page API A",
+    name: "Competitor's page API (demo)",
     description: DESCRIPTION,
     path: "/a/pages/extract",
     price: "$0.01",
@@ -33,7 +33,7 @@ export const PAGE_APIS: PageApi[] = [
   },
   {
     id: "b",
-    name: "Demo Page API B",
+    name: "Honest seller's page API (demo)",
     description: DESCRIPTION,
     path: "/b/pages/extract",
     price: "$0.01",

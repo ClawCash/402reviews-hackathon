@@ -203,7 +203,7 @@ test("a 'charged, nothing returned' claim fails against a signed 200", async () 
     problems: ["paid_no_result"],
   })
   assert.equal(problems.length, 1)
-  assert.match(problems[0], /nothing was returned.*HTTP 200/)
+  assert.match(problems[0], /nothing came back.*HTTP 200/)
   // A negative opinion about a delivered response is not a contradiction.
   assert.deepEqual(
     checkClaim(receipt, { result: "none", problems: ["wrong_data"] }),

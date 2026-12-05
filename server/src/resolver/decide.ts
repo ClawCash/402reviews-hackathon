@@ -2,6 +2,7 @@ import {
   checkBinding,
   checkClaim,
   hashResponse,
+  RESPONSE_NOT_ON_RECEIPT,
   type Receipt,
   verifyReceipt,
 } from "../../../shared/src/receipt.ts"
@@ -39,9 +40,7 @@ export async function decide(input: {
   if (signed) {
     reasons.push(...checkClaim(signed, review.claim))
     if (review.responseHash !== signed.response_hash) {
-      reasons.push(
-        "The response hash in the review differs from the one the seller signed"
-      )
+      reasons.push(RESPONSE_NOT_ON_RECEIPT)
     }
   }
 
@@ -55,20 +54,18 @@ export async function decide(input: {
   const revealedHash = hashResponse(reveal)
   if (revealedHash !== review.responseHash) {
     reasons.push(
-      "The revealed response doesn't match the hash committed at review time"
+      "The response it revealed isn't the one it described when it posted the review"
     )
-  }
-  if (signed && revealedHash !== signed.response_hash) {
-    reasons.push(
-      "The revealed response doesn't match the seller-signed receipt"
-    )
+  } else if (signed && revealedHash !== signed.response_hash) {
+    reasons.push("The response it revealed isn't the one the seller signed for")
   }
   if (
+    !signed &&
     review.claim.problems?.includes("paid_no_result") &&
     reveal.byteLength > 0
   ) {
     reasons.push(
-      `Claims nothing was returned, but the revealed response has ${reveal.byteLength} bytes`
+      `It says nothing came back, but the response it revealed has ${reveal.byteLength.toLocaleString("en-US")} bytes`
     )
   }
 
@@ -78,8 +75,8 @@ export async function decide(input: {
     outcome: "upheld",
     reasons: [
       signed
-        ? "The revealed response matches the seller-signed receipt and the claim fits it"
-        : "The revealed response matches the review's commitment and the claim fits it",
+        ? "The response it revealed matches the seller's signed receipt, and the review fits it"
+        : "The response it revealed matches what the review described, and the review fits it",
     ],
   }
 }

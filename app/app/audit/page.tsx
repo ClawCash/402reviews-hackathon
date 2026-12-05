@@ -129,6 +129,15 @@ export default async function AuditPage() {
               </ExtLink>
             </p>
           )}
+          <p className="mt-2 text-center text-[13px] text-muted">
+            Selling an API in the demo?{" "}
+            <a
+              href="/seller"
+              className="text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+            >
+              Open the seller's dashboard
+            </a>
+          </p>
         </Section>
 
         <Section className="pb-28">
