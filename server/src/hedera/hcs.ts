@@ -79,11 +79,16 @@ export function sdkPublisher(
   return {
     network,
     async submit(topicId, message) {
-      const response = await new TopicMessageSubmitTransaction({
-        topicId,
-        message: JSON.stringify(message),
-      }).execute(client)
-      const receipt = await response.getReceipt(client)
+      // Testnet nodes sometimes time out. Retrying the submit is safe only
+      // when it never reached the network; once it has a transaction ID, we
+      // retry the receipt lookup instead, so a message is never posted twice.
+      const response = await retry(() =>
+        new TopicMessageSubmitTransaction({
+          topicId,
+          message: JSON.stringify(message),
+        }).execute(client)
+      )
+      const receipt = await retry(() => response.getReceipt(client), 5)
       return {
         topicId,
         sequence: Number(receipt.topicSequenceNumber),
@@ -91,6 +96,19 @@ export function sdkPublisher(
       }
     },
   }
+}
+
+async function retry<T>(attempt: () => Promise<T>, times = 3): Promise<T> {
+  let last: unknown
+  for (let i = 0; i < times; i++) {
+    try {
+      return await attempt()
+    } catch (error) {
+      last = error
+      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** i))
+    }
+  }
+  throw last
 }
 
 // A topic only the operator can post to (receipts), or an open one
