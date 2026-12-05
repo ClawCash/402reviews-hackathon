@@ -1,7 +1,7 @@
 # 402reviews at ETHGlobal Agentic Markets: receipts on Hedera
 
-ETHGlobal Agentic Markets (async). Continuity track, with Built on Hedera as the partner prize. **We submit today,
-December 5.**
+ETHGlobal Agentic Markets (async). Continuity track, with Built on Hedera as the partner prize. **Submissions close
+Sunday, December 6, 10:30 PM IST.** Live judging is December 7, 10:30 PM IST.
 
 **Old vs new.** This repo is 402reviews copied with its full history. Everything up to the tag
 [`pre-hackathon`](https://github.com/ClawCash/402reviews-hackathon/tree/pre-hackathon) (commit `67383d1`, December 1)
@@ -203,11 +203,8 @@ npm run dev:app          # the site (Next.js), in another terminal
 
 ### Who builds what today
 
-- **Akshay:** the seller side and the reviewer side. The test seller signing receipts, and the reviewer helper with
-  reveal.
-- **Akshat:** the Hedera side. Topics, publisher, backfill, resolver, `verify`, then README, video and submission.
-- The receipt format in `shared/src/receipt.ts` is the contract between the two halves. It lands first, then we build
-  in parallel.
+- **Akshay** builds both halves: the seller and reviewer side, and the Hedera side.
+- The receipt format in `shared/src/receipt.ts` is the contract between the halves. It landed first.
 
 ### Order
 
@@ -220,9 +217,9 @@ npm run dev:app          # the site (Next.js), in another terminal
 
 ## Submission checklist
 
-- [ ] Public repo with this file and the README separating old work from new (tag `pre-hackathon`).
-- [ ] New Hedera work is real and visible: HCS topics linked on HashScan.
-- [ ] Existing reviews loaded into the `receipts` topic.
+- [x] Public repo with this file and the README separating old work from new (tag `pre-hackathon`).
+- [x] New Hedera work is real and visible: HCS topics linked on HashScan.
+- [x] Existing reviews loaded into the `receipts` topic (all 180).
 - [ ] Demo video under 5 minutes, following the demo above.
 - [ ] ETHGlobal submission on the continuity track, with Built on Hedera as the partner prize.
 
@@ -232,4 +229,4 @@ npm run dev:app          # the site (Next.js), in another terminal
 - [ ] Add the Uniswap continuity prize ($2,000, two $1,000 places)? Only idea that fits: check market-data APIs against
       Uniswap pool prices. Needs a `FEEDBACK.md` and Uniswap's feedback form.
 - [ ] Confirm in the ETHGlobal Discord which prizes the continuity track can enter.
-- [ ] Where the new CLI commands live: inside `wrap.mjs` or a separate bin.
+- [x] Where the new CLI commands live: the `reviews` CLI (`cli/src/commands/receipts.ts`); the npm package comes later.

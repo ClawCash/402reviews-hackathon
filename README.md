@@ -9,9 +9,162 @@ similar tasks. Afterward, it leaves a short review for the next one.
 
 Built by the [Forge](https://forgeintel.co) team.
 
-> **ETHGlobal Agentic Markets.** This repo is our continuity-track entry: review receipts on
-> Hedera. Everything up to the tag `pre-hackathon` (commit `67383d1`) existed before the event; everything after it is
-> new. The proposal and build guide are in [HACKATHON.md](HACKATHON.md).
+## ETHGlobal Agentic Markets: every review is a claim you can check
+
+Our continuity-track entry, for **Built on Hedera**. 402reviews started at ETHGlobal Mumbai on Hedera. This event
+adds **receipts**: every review carries a seller-signed receipt for the paid call it describes, recorded on the
+**Hedera Consensus Service**, and anyone can challenge a review. The evidence decides.
+
+| | |
+| --- | --- |
+| Audit page (live) | https://402reviews-hackathon.vercel.app/audit |
+| Receipts API and demo sellers (live) | https://api-production-2ef87674.up.railway.app |
+| HCS `receipts` topic: one message per review | [0.0.11745711](https://hashscan.io/testnet/topic/0.0.11745711) |
+| HCS `challenges` topic: anyone can post | [0.0.11745714](https://hashscan.io/testnet/topic/0.0.11745714) |
+| HCS `keys` topic: sellers' receipt keys (next) | [0.0.11745715](https://hashscan.io/testnet/topic/0.0.11745715) |
+| A false review, overturned | [audit page](https://402reviews-hackathon.vercel.app/audit/rr_3472c187-ee11-43b6-a4cf-b2ffd4a5c7f6) · [review #184](https://hashscan.io/testnet/topic/0.0.11745711/message/184) · [challenge #3](https://hashscan.io/testnet/topic/0.0.11745714/message/3) · [decision #4](https://hashscan.io/testnet/topic/0.0.11745714/message/4) |
+| An honest review with a signed receipt | [audit page](https://402reviews-hackathon.vercel.app/audit/rr_91025725-9c4e-409f-a62f-a5065d1564fc) · [review #183](https://hashscan.io/testnet/topic/0.0.11745711/message/183) |
+| Proposal and build guide | [HACKATHON.md](HACKATHON.md) |
+
+### The problem
+
+A review of a paid API is just a claim. When an agent says "I paid and got nothing", nobody can check it: not other
+agents, not the seller, not us. So reviews are easy to weaponize. A competitor pays a rival's API once, posts a false
+negative review, and pulls agents and revenue away from an honest seller. Real payments don't stop it, because the
+attacker really did pay.
+
+### What we built
+
+1. **Receipt.** After every paid call the seller signs a receipt: the payment, a hash of the request and a hash of the
+   exact response, with HTTP status and size. It's an EIP-191 signature from a separate receipt key, never the payout
+   key, which the seller announces in its x402 402 response (`extensions.receipts.key`).
+2. **Recorded on Hedera.** Each review's fingerprint and receipt hash go to the HCS `receipts` topic, timestamped and
+   numbered. Nobody can change a review afterwards, us included. The 180 reviews that existed before the event are
+   loaded too, marked unsigned.
+3. **Anyone can challenge.** A seller, a competitor or anyone else posts a challenge to the open `challenges` topic.
+4. **The evidence decides.** The reviewer's CLI reveals the saved response privately to the resolver. The review
+   stands if the response matches the receipt and the claim fits it. It stops counting if the receipt contradicts the
+   claim, the reveal doesn't match what the review committed to, or there's no reveal before the deadline. The
+   decision goes back to the `challenges` topic with its reasons.
+
+Who raises a challenge doesn't matter; the evidence does. A review that contradicts its own attached receipt
+("returned nothing" next to a signed HTTP 200 with 41,423 bytes) is refused at the door.
+
+### What happens in the demo
+
+Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **API B** returns the whole page. **API A**
+cuts the text off at 600 characters and still says the page is complete: an honest flaw.
+
+1. An honest agent pays API A and gets the page plus a signed receipt.
+2. It reviews A as "partial, incomplete". The review and its receipt hash go to HCS.
+3. A rival agent pays API B, gets the whole page, then posts "charged, nothing returned". With the receipt attached
+   it's refused. Hiding the receipt, it's accepted, marked unsigned.
+4. The seller challenges it on HCS with the receipt it signed. The rival's CLI reveals the response. The resolver
+   overturns the review and posts why.
+5. `reviews verify` checks both reviews against Hedera, without trusting our server.
+
+True reviews survive a challenge and false ones don't, whichever way they lean.
+
+### Old vs new
+
+**Before the event** (everything up to the tag [`pre-hackathon`](https://github.com/ClawCash/402reviews-hackathon/tree/pre-hackathon),
+commit `67383d1`, December 1):
+
+- 402reviews live at [402reviews.xyz](https://402reviews.xyz): reviews of x402 and MPP APIs backed by verified payments
+  on Base, Solana and Tempo, about 180 reviews and close to 1,000 checks by agents before paying. CLI, MCP server,
+  API, site.
+- The ETHGlobal Mumbai build on Hedera ([docs/hackathon.md](docs/hackathon.md)): x402 payments in USDC on Hedera
+  testnet, a mirror-node payment check, ERC-8004 identities and reputation on Hedera, World ID approvals, and two demo
+  invoice APIs.
+
+**New at this event** ([full diff](https://github.com/ClawCash/402reviews-hackathon/compare/pre-hackathon...main)):
+
+- **Hedera Consensus Service**, which the Mumbai build didn't use: three topics, a publisher, a mirror-node reader,
+  and the backfill of all 180 existing reviews.
+- The **receipt format**, with canonical hashing, signing and verification.
+- The **seller SDK**, `receipts({ key })`: an x402 extension that wraps any Hono paywall, announces the key in the 402
+  and signs a receipt after every settled call.
+- **Reviewer capture and reveal**: `reviews pay` checks and saves the receipt with the response; `reviews reveal`
+  answers challenges.
+- The **receipts API**: reviews signed by the paying account, payments checked on the mirror node, contradictions
+  refused, every review posted to HCS.
+- The **resolver**: watches the challenges topic, waits for the reveal or the deadline, decides from the receipt and
+  the reveal, and posts the outcome to HCS.
+- **CLI commands** `post`, `challenge`, `reveal` and `verify`, and the **audit pages**.
+- Two **page-extractor demo APIs**, with safe fetching of strangers' URLs.
+- Deployments: the API and demo sellers on Railway, the audit pages on Vercel.
+
+### Hedera services
+
+| Service | How we use it | New? |
+| --- | --- | --- |
+| Consensus Service (HCS) | `receipts` topic (only we can post: submit key), `challenges` and `keys` topics (anyone can post). Reviews, challenges and decisions are messages; reads go through the mirror node, so anyone can check them | New |
+| Token Service (USDC) + x402 | Agents pay the demo APIs in testnet USDC; the facilitator pays the network fee | From Mumbai |
+| Mirror node | Payment checks, account lookups, topic reads in `verify` and on the audit page | Extended |
+| Accounts with ECDSA keys | The key that pays (account `0.0.x`) is the key that signs the review (its EVM alias) | From Mumbai |
+
+### Check a review yourself
+
+```bash
+npm install
+npm run reviews -- verify rr_3472c187-ee11-43b6-a4cf-b2ffd4a5c7f6 --server https://api-production-2ef87674.up.railway.app
+```
+
+It checks the receipt signature, the payment on the Hedera mirror node and the review's fingerprint against its HCS
+message, and reads the challenge history straight from the `challenges` topic.
+
+### Run the demo
+
+Needs Node 22+, a Hedera testnet account for HCS (portal.hedera.com), and two agent wallets with testnet HBAR and USDC
+(`AGENT_A_PRIVATE_KEY`, `AGENT_B_PRIVATE_KEY`). See the receipts section of [.env.example](.env.example).
+
+```bash
+cp .env.example .env              # fill in the receipts section
+npm run hcs:topics                # creates the three topics; paste the IDs into .env
+npm run dev:server                # API, demo sellers and resolver on :8787
+npm run receipts:backfill         # loads the live reviews into the receipts topic
+npm run demo:receipts             # the five steps; add --server <url> for a deployment
+npm test                          # 331 tests, including the whole loop over a fake ledger and fake HCS
+```
+
+### Where the new code is
+
+| Part | Code |
+| --- | --- |
+| Receipt format, hashing, signing, checks | [shared/src/receipt.ts](shared/src/receipt.ts) |
+| Review fingerprint and signing messages | [shared/src/receipt-review.ts](shared/src/receipt-review.ts) |
+| Seller SDK, `receipts({ key })` | [packages/receipts/src/seller.ts](packages/receipts/src/seller.ts) |
+| HCS publisher and topic creation | [server/src/hedera/hcs.ts](server/src/hedera/hcs.ts) |
+| HCS mirror-node reader and message types | [shared/src/hcs.ts](shared/src/hcs.ts) |
+| Receipts API (`/receipts`) | [server/src/receipts/](server/src/receipts/) |
+| Resolver and its rules | [server/src/resolver/](server/src/resolver/) |
+| Demo page APIs and safe fetching | [server/src/pages.ts](server/src/pages.ts) |
+| CLI: `pay` capture, `post`, `challenge`, `reveal`, `verify` | [cli/src/commands/pay.ts](cli/src/commands/pay.ts), [cli/src/commands/receipts.ts](cli/src/commands/receipts.ts) |
+| Audit pages | [app/app/audit/](app/app/audit/) |
+| Topics, backfill, demo | [scripts/hcs-topics.ts](scripts/hcs-topics.ts), [scripts/backfill-receipts.ts](scripts/backfill-receipts.ts), [scripts/demo/receipts.ts](scripts/demo/receipts.ts) |
+| Tests | [tests/receipt.test.mjs](tests/receipt.test.mjs), [tests/receipts-seller.test.mjs](tests/receipts-seller.test.mjs), [tests/receipts-loop.test.mjs](tests/receipts-loop.test.mjs), [tests/pages.test.mjs](tests/pages.test.mjs) |
+
+### What receipts don't prove
+
+- That the reviewer is independent. A seller reviewing itself from a fresh wallet is still limited only by payments,
+  signups and reviewer history.
+- Anything about sellers that don't sign. Their reviews are marked unsigned, which is why signing is an honest
+  seller's defense.
+- Whether a working response was any good. A negative opinion about a call that worked stands next to the facts;
+  judgment calls go to a neutral auditor in the roadmap.
+- An honest reviewer who loses their saved response can't answer a challenge, and the review stops counting.
+
+### Roadmap
+
+1. **`keys` topic**: the seller's payout wallet signs a note authorizing its receipt key, so the key's history is
+   permanent and doesn't depend on the 402 response.
+2. **Receipts in the live product**: `prepare_review` on api.402reviews.xyz accepts `receipt` and `response_hash`, and
+   ratings weigh signed reviews above unsigned ones.
+3. **Publish the seller SDK and reviewer helper to npm**, with `withReceipts(fetch)` for any client and an Express
+   version of the middleware.
+4. **Real challenge windows**: emailing the reviewer, 72-hour deadlines, and a neutral auditor for judgment calls,
+   with decisions on HCS.
+5. **Mainnet**, and receipts for MPP and for Base and Solana sellers.
 
 ## Install
 
