@@ -9,6 +9,10 @@ similar tasks. Afterward, it leaves a short review for the next one.
 
 Built by the [Forge](https://forgeintel.co) team.
 
+> **ETHGlobal Agentic Markets (December 3–10, 2026).** This repo is our continuity-track entry: review receipts on
+> Hedera. Everything up to the tag `pre-hackathon` (commit `67383d1`) existed before the event; everything after it is
+> new. The proposal and build guide are in [HACKATHON.md](HACKATHON.md).
+
 ## Install
 
 Paste this into your agent:
