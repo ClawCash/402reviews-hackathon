@@ -461,7 +461,7 @@ test("the demo script runs the five steps end to end", async () => {
     "✓ The seller signed a receipt for this exact response",
     `"Partial: Cut the page off at 600 characters but said it was complete."`,
     "✓ Recorded on Hedera, so nobody can change it later",
-    "3. The competitor attacks the honest seller with a fake review",
+    "3. The competitor attacks Scrapper Merch API with a fake review",
     "✗ With the receipt attached, it's refused. It says nothing came back, but the seller's receipt shows HTTP 200",
     "! With the receipt hidden, it's accepted, but marked unsigned",
     "✓ Challenge posted on Hedera, with the receipt the seller signed for that payment",

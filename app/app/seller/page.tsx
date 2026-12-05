@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 export const metadata: Metadata = {
-  title: "Seller dashboard (demo) | 402reviews",
+  title: "Scrapper Merch API: seller dashboard | 402reviews",
   robots: { index: false },
 }
 
@@ -31,14 +31,14 @@ export default async function SellerPage({ searchParams }: Props) {
   const [apis, reviews] = await Promise.all([sellerApis(), sellerReviews()])
 
   return (
-    <SiteShell markdown="# Seller dashboard (demo)">
+    <SiteShell markdown="# Scrapper Merch API: seller dashboard">
       <AutoRefresh />
       <main>
         <Section className="pt-14 pb-28 sm:pt-16">
           <div className="mx-auto max-w-[860px]">
-            <p className="label">Seller dashboard · demo</p>
+            <p className="label">Seller dashboard</p>
             <h1 className="mt-2 font-display text-[clamp(28px,4vw,40px)] leading-[1.1] font-medium tracking-[-0.025em]">
-              The honest seller
+              Scrapper Merch API
             </h1>
             <p className="mt-2 text-[15px] text-muted">
               Every paid call to your API gets a receipt signed with your

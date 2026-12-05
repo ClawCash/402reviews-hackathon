@@ -1,6 +1,6 @@
 // The competitor's agent, for a live demo next to the seller's dashboard.
 //
-//   1. Buys one call from the honest seller's API and posts a fake review,
+//   1. Buys one call from Scrapper Merch API and posts a fake review,
 //      "charged me, returned nothing", hiding the receipt.
 //   2. Waits. The presenter opens the seller's dashboard (/seller) and clicks
 //      Challenge.
@@ -44,10 +44,10 @@ export async function runBadAgent(
 
   ui.title("The competitor's agent")
   say(
-    "   It wants to pull customers away from the honest seller with a fake review."
+    "   It wants to pull customers away from Scrapper Merch API with a fake review."
   )
 
-  ui.step(1, "It buys one call from the honest seller's API")
+  ui.step(1, "It buys one call from Scrapper Merch API")
   const lie = await k.fakeReview(options.agent, options.page)
   ui.link("Audit page", `${site}/audit/${lie.id}`)
   ui.link("On HashScan", lie.hcs?.url)

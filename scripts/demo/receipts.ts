@@ -3,14 +3,14 @@
 // demo:honest-agent instead.
 //
 // Two page-extraction APIs, $0.01 a call in USDC on Hedera testnet:
-//   - the honest seller's API returns the whole page;
+//   - Scrapper Merch API returns the whole page;
 //   - the competitor's API cuts the page short but says it's complete.
 //
 //   1. A customer's agent buys a call from the competitor's API.
 //   2. It reviews it honestly; the review and receipt go on Hedera (HCS).
-//   3. The competitor's agent buys a call from the honest seller and posts
+//   3. The competitor's agent buys a call from Scrapper Merch API and posts
 //      "charged, nothing returned", hiding the receipt.
-//   4. The honest seller challenges it with its signed receipt; the
+//   4. Scrapper Merch challenges it with its signed receipt; the
 //      competitor's CLI reveals the response; the resolver overturns it.
 //   5. Anyone checks both reviews against Hedera.
 //
@@ -41,7 +41,7 @@ export async function runReceiptsDemo(
   ui.title(
     "Two web-page extraction APIs, $0.01 a call in USDC on Hedera testnet:"
   )
-  say("   • The honest seller's API returns the whole page.")
+  say("   • Scrapper Merch API returns the whole page.")
   say("   • The competitor's API cuts the page short, but says it's complete.")
 
   ui.step(1, "A customer's agent buys one call from the competitor's API")
@@ -52,12 +52,12 @@ export async function runReceiptsDemo(
   ui.link("On HashScan", honest.hcs?.url)
   await pause()
 
-  ui.step(3, "The competitor attacks the honest seller with a fake review")
+  ui.step(3, "The competitor attacks Scrapper Merch API with a fake review")
   const lie = await k.fakeReview(options.competitor, options.page)
   ui.link("On HashScan", lie.hcs?.url)
   await pause()
 
-  ui.step(4, "The honest seller challenges the fake review")
+  ui.step(4, "Scrapper Merch challenges the fake review")
   const r = await k.cli(
     "challenge",
     lie.id,
