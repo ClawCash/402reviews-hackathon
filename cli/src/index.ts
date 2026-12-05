@@ -1,8 +1,19 @@
 #!/usr/bin/env -S node --experimental-strip-types
 
+import { pathToFileURL } from "node:url"
 import { CHECK_USAGE, runCheck } from "./commands/check.ts"
 import { PAY_USAGE, runPay } from "./commands/pay.ts"
 import { QR_USAGE, runQr } from "./commands/qr.ts"
+import {
+  CHALLENGE_USAGE,
+  POST_USAGE,
+  REVEAL_USAGE,
+  runChallenge,
+  runPost,
+  runReveal,
+  runVerify,
+  VERIFY_USAGE,
+} from "./commands/receipts.ts"
 import { runSubmit, SUBMIT_USAGE } from "./commands/submit.ts"
 import type { CliDeps } from "./deps.ts"
 import { hederaReputation } from "./reputation.ts"
@@ -15,6 +26,12 @@ Usage:
   reviews submit <interaction-id> ...       Review a paid interaction
   reviews qr <approval-id>                  Show a World ID approval as a QR code
 
+Receipts (reviews backed by the seller's signed receipt, recorded on Hedera):
+  reviews post <interaction-id> ...         Post a review with its receipt
+  reviews challenge <review-id> --reason .. Challenge a review on Hedera
+  reviews reveal --agent <name> [--watch]   Reveal responses for challenged reviews
+  reviews verify <review-id>                Check a review against Hedera
+
 Run "reviews <command> --help" for options.
 `
 
@@ -26,6 +43,10 @@ const COMMANDS: Record<
   pay: { usage: PAY_USAGE, run: runPay },
   submit: { usage: SUBMIT_USAGE, run: runSubmit },
   qr: { usage: QR_USAGE, run: runQr },
+  post: { usage: POST_USAGE, run: runPost },
+  challenge: { usage: CHALLENGE_USAGE, run: runChallenge },
+  reveal: { usage: REVEAL_USAGE, run: runReveal },
+  verify: { usage: VERIFY_USAGE, run: runVerify },
 }
 
 export async function run(argv: string[], deps?: CliDeps): Promise<number> {
@@ -58,6 +79,6 @@ export async function run(argv: string[], deps?: CliDeps): Promise<number> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.exitCode = await run(process.argv.slice(2))
 }

@@ -11,3 +11,5 @@ next-env.d.ts
 
 evals/enrichment/out/
 __pycache__/
+receipts-store.json
+receipts-store.json.tmp

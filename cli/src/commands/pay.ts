@@ -12,6 +12,12 @@ import {
   PAYMENT_NETWORKS,
   parseUsd,
 } from "../../../shared/src/networks.ts"
+import {
+  decodeReceiptHeader,
+  RECEIPT_HEADER,
+  RECEIPTS_EXTENSION,
+  verifyReceipt,
+} from "../../../shared/src/receipt.ts"
 import { loadAgent } from "../agent.ts"
 import { requestApproval } from "../approval.ts"
 import type { CliDeps } from "../deps.ts"
@@ -121,6 +127,7 @@ export async function runPay(argv: string[], deps: CliDeps): Promise<number> {
   let price: Interaction["price"] = null
   let paidStart = t0
   let approvalId: string | null = null
+  let receiptKey: string | null = null
 
   if (response.status === 402) {
     challengeMs = Math.round(performance.now() - t0)
@@ -129,6 +136,9 @@ export async function runPay(argv: string[], deps: CliDeps): Promise<number> {
       (name) => response.headers.get(name),
       challengeBody
     )
+    const announced = required.extensions?.[RECEIPTS_EXTENSION] as
+      { key?: unknown } | undefined
+    if (typeof announced?.key === "string") receiptKey = announced.key
     const { accept, network, amount } = selectAccept(required.accepts)
     const amountUsd = formatUsdc(amount, network.usdcDecimals)
     if (amount > parseUsd(maxUsd, network.usdcDecimals)) {
@@ -197,6 +207,22 @@ export async function runPay(argv: string[], deps: CliDeps): Promise<number> {
     )
   }
 
+  // The seller's signed receipt, checked against the key it announced.
+  let receipt: Interaction["receipt"] = null
+  let receiptCheck: Interaction["receiptCheck"] = null
+  const receiptHeader = response.headers.get(RECEIPT_HEADER)
+  if (receiptHeader) {
+    const parsed = decodeReceiptHeader(receiptHeader)
+    if (parsed.ok) {
+      receipt = parsed.receipt
+      receiptCheck = await verifyReceipt(receipt, {
+        key: receiptKey ?? undefined,
+      })
+    } else {
+      receiptCheck = { status: "invalid", reason: parsed.reason }
+    }
+  }
+
   const interaction: Interaction = {
     id: `int_${randomUUID()}`,
     agent: { name: agent.name, address: agent.account.address, accountId },
@@ -217,8 +243,11 @@ export async function runPay(argv: string[], deps: CliDeps): Promise<number> {
     settlement,
     evidence,
     approvalId,
+    receipt,
+    receiptKey,
+    receiptCheck,
   }
-  saveInteraction(interaction, responseBody, deps.env)
+  saveInteraction(interaction, responseBody, deps.env, body)
 
   const text = new TextDecoder().decode(responseBody)
   if (values.output === "json") {
@@ -251,6 +280,17 @@ function summary(i: Interaction) {
     )
   } else if (i.price) {
     lines.push("Settlement: none reported by the server")
+  }
+  if (i.receiptCheck) {
+    lines.push(
+      i.receiptCheck.status === "signed"
+        ? `Receipt: signed by the seller's key ${i.receiptCheck.signer}`
+        : i.receiptCheck.status === "unsigned"
+          ? "Receipt: unsigned"
+          : `Receipt: invalid (${i.receiptCheck.reason})`
+    )
+  } else if (i.price) {
+    lines.push("Receipt: none (the seller doesn't sign receipts)")
   }
   lines.push(`Interaction: ${i.id}  →  reviews submit ${i.id}`)
   return `${lines.join("\n")}\n`

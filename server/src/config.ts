@@ -14,6 +14,9 @@ export interface ServerConfig {
   // ERC-8004 agent IDs on Hedera testnet, known once the services are
   // registered.
   agentIds: { a?: string; b?: string }
+  // Receipt signing key for the demo APIs (RECEIPTS_PRIVATE_KEY): a separate
+  // key, never the payout key. Unset, the demo APIs don't sign receipts.
+  receiptKey?: Hex
 }
 
 const HEDERA_ACCOUNT = /^0\.0\.\d+$/
@@ -60,5 +63,14 @@ export async function loadConfig(
       a: env.DEMO_API_A_AGENT_ID || undefined,
       b: env.DEMO_API_B_AGENT_ID || undefined,
     },
+    receiptKey: receiptKey(env.RECEIPTS_PRIVATE_KEY),
   }
+}
+
+function receiptKey(value: string | undefined) {
+  if (!value) return undefined
+  if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
+    throw new Error("RECEIPTS_PRIVATE_KEY must be a 0x-prefixed private key")
+  }
+  return value as Hex
 }

@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url"
 import { randomBytes } from "node:crypto"
 import { serve } from "@hono/node-server"
 import type { FacilitatorClient } from "@x402/core/server"
@@ -28,6 +29,12 @@ import { advertisedReader, termsReader } from "./v1/terms.ts"
 import { DEMO_APIS } from "./demo-apis.ts"
 import { extractInvoice } from "./invoice.ts"
 import { demoApiPaywall } from "./payments.ts"
+import { privateKeyToAccount } from "viem/accounts"
+import {
+  memoryReceiptLog,
+  type ReceiptLog,
+  receipts,
+} from "../../packages/receipts/src/seller.ts"
 import {
   logoSvg,
   registrationFile,
@@ -35,6 +42,20 @@ import {
   wellKnownRegistration,
 } from "./registration.ts"
 import { type ReviewDeps, reviewRoutes } from "./reviews.ts"
+import {
+  type ReceiptRoutesDeps,
+  receiptRoutes,
+  sellerKeyLookup,
+} from "./receipts/routes.ts"
+import { receiptReviewStore } from "./receipts/store.ts"
+import { resolver as makeResolver } from "./resolver/resolver.ts"
+import {
+  hederaNetwork,
+  mirrorNodeFor,
+  operatorClient,
+  sdkPublisher,
+  topicsFromEnv,
+} from "./hedera/hcs.ts"
 import { type WorldSignIn, worldSignIn } from "./world.ts"
 
 const InvoiceRequest = z.object({ text: z.string().min(1).max(20_000) })
@@ -49,6 +70,8 @@ export function createApp(
     world?: WorldSignIn | null
     approvalTtlMs?: number
     v1?: V1Deps
+    receiptLog?: ReceiptLog
+    receiptReviews?: ReceiptRoutesDeps
   } = {}
 ) {
   const app = new Hono()
@@ -83,11 +106,34 @@ export function createApp(
       })
     )
   }
+  // Receipt-backed reviews, challenges and reveals (the hackathon build).
+  if (deps.receiptReviews) {
+    app.route("/receipts", receiptRoutes(deps.receiptReviews))
+  }
+
   if (!config) return app
 
   app.get("/.well-known/agent-registration.json", (c) =>
     c.json(wellKnownRegistration(config))
   )
+
+  // Receipts wrap the paywall: the key is announced in every 402, and each
+  // settled call gets a signed receipt. The seller's log answers challenges.
+  if (config.receiptKey) {
+    const log = deps.receiptLog ?? memoryReceiptLog()
+    const signer = receipts({
+      key: privateKeyToAccount(config.receiptKey),
+      onReceipt: log.add,
+    })
+    // Only on the paid routes: it reads the request body.
+    for (const api of DEMO_APIS) app.use(api.path, signer)
+    app.get("/receipts/issued/:tx", (c) => {
+      const receipt = log.get(c.req.param("tx"))
+      return receipt
+        ? c.json(receipt)
+        : c.json({ error: "No receipt issued for that payment" }, 404)
+    })
+  }
 
   // Unpaid requests to the demo APIs get a 402 with Hedera testnet USDC terms.
   app.use(demoApiPaywall(config, deps.facilitator))
@@ -124,7 +170,7 @@ export function createApp(
   return app
 }
 
-const isMain = import.meta.url === `file://${process.argv[1]}`
+const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? "").href
 
 if (isMain && process.env.FORWARD_TO) {
   // Moving hosts: pass every request on to the new deployment, unchanged.
@@ -186,7 +232,40 @@ if (isMain && process.env.FORWARD_TO) {
         })
       : (console.warn("WORLD_CLIENT_ID is not set; human approvals are off"),
         null)
+  // Receipt-backed reviews: HCS topics and the resolver, when configured.
+  const receiptsMirror = { fetch, mirrorNode: mirrorNodeFor(env) }
+  const operator = operatorClient(env)
+  const topics = topicsFromEnv(env)
+  const publisher = operator
+    ? sdkPublisher(operator.client, operator.network)
+    : null
+  if (!publisher || !topics) {
+    console.warn(
+      "HEDERA_OPERATOR_* or RECEIPTS_TOPIC_ID/CHALLENGES_TOPIC_ID not set; receipt reviews stay off Hedera"
+    )
+  }
+  const receiptStore = receiptReviewStore(env.RECEIPTS_STORE_FILE)
+  const receiptResolver = topics
+    ? makeResolver({
+        store: receiptStore,
+        topics,
+        mirror: receiptsMirror,
+        publisher,
+        revealWindowMs: Number(env.REVEAL_WINDOW_SECONDS ?? 72 * 3600) * 1000,
+        log: (line) => console.log(`[resolver] ${line}`),
+      })
+    : null
+  receiptResolver?.start(Number(env.RESOLVER_POLL_MS ?? 5000))
   const app = createApp(config, {
+    receiptReviews: {
+      store: receiptStore,
+      network: hederaNetwork(env),
+      topics,
+      publisher,
+      resolver: receiptResolver,
+      mirror: receiptsMirror,
+      sellerKeyFor: sellerKeyLookup(fetch),
+    },
     v1,
     world,
     reviews: {
