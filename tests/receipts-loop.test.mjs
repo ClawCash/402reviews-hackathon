@@ -17,6 +17,7 @@ import { reviewSigningMessage } from "../shared/src/receipt-review.ts"
 import { memoryHcs } from "./helpers/hcs.mjs"
 import { fakeLedger } from "./helpers/ledger.mjs"
 import { hindiInvoice } from "./helpers/story.mjs"
+import { ARTICLE } from "./helpers/pages.mjs"
 
 const BASE = "https://demo.example"
 const API_A = `${BASE}/a/invoices/extract`
@@ -73,6 +74,11 @@ async function setup({ lagMs = 0 } = {}) {
       sellerKeyFor: lookup,
       now,
       mirrorWaitMs: 50,
+    },
+    pages: {
+      fetch: async () =>
+        new Response(ARTICLE, { headers: { "Content-Type": "text/html" } }),
+      lookup: async () => ["93.184.216.34"],
     },
   })
   const agent = (name, key) => {
@@ -430,7 +436,12 @@ test("the demo script runs the five steps end to end", async () => {
   const w = await setup()
   const lines = []
   const result = await runReceiptsDemo(
-    { server: BASE, honest: "honest", rival: "rival" },
+    {
+      server: BASE,
+      honest: "honest",
+      rival: "rival",
+      page: "https://news.example/article",
+    },
     {
       fetch: (url, init) => w.app.request(url.toString(), init),
       env: {
@@ -443,6 +454,10 @@ test("the demo script runs the five steps end to end", async () => {
     (line) => lines.push(line)
   )
   const text = lines.join("\n")
+  assert.match(
+    text,
+    /Returned "Paying agents & their APIs": 600 characters of text, truncated: false/
+  )
   assert.match(text, /Receipt: signed by the seller's key/)
   assert.match(text, /With the receipt attached: refused/)
   assert.match(text, /Hiding the receipt: accepted, marked unsigned/)

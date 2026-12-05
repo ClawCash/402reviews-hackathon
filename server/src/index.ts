@@ -27,6 +27,13 @@ import { healthChecker, listingFinder } from "./v1/health.ts"
 import { profileReader } from "./v1/profiles.ts"
 import { advertisedReader, termsReader } from "./v1/terms.ts"
 import { DEMO_APIS } from "./demo-apis.ts"
+import {
+  extractPage,
+  fetchPage,
+  PAGE_APIS,
+  type PageFetchDeps,
+  PageError,
+} from "./pages.ts"
 import { extractInvoice } from "./invoice.ts"
 import { demoApiPaywall } from "./payments.ts"
 import { privateKeyToAccount } from "viem/accounts"
@@ -72,6 +79,7 @@ export function createApp(
     v1?: V1Deps
     receiptLog?: ReceiptLog
     receiptReviews?: ReceiptRoutesDeps
+    pages?: PageFetchDeps
   } = {}
 ) {
   const app = new Hono()
@@ -126,7 +134,7 @@ export function createApp(
       onReceipt: log.add,
     })
     // Only on the paid routes: it reads the request body.
-    for (const api of DEMO_APIS) app.use(api.path, signer)
+    for (const api of [...DEMO_APIS, ...PAGE_APIS]) app.use(api.path, signer)
     app.get("/receipts/issued/:tx", (c) => {
       const receipt = log.get(c.req.param("tx"))
       return receipt
@@ -137,6 +145,26 @@ export function createApp(
 
   // Unpaid requests to the demo APIs get a 402 with Hedera testnet USDC terms.
   app.use(demoApiPaywall(config, deps.facilitator))
+
+  // The receipts demo's page extractors. Failures return 4xx/5xx, which the
+  // paywall doesn't charge for.
+  const PageRequest = z.object({ url: z.url({ protocol: /^https$/ }) })
+  for (const api of PAGE_APIS) {
+    app.post(api.path, async (c) => {
+      const body = PageRequest.safeParse(await c.req.json().catch(() => null))
+      if (!body.success) {
+        return c.json({ error: 'Send JSON: {"url": "https://…"}' }, 400)
+      }
+      try {
+        const page = await fetchPage(body.data.url, deps.pages ?? { fetch })
+        return c.json(extractPage(page.html, page.url, api.mode))
+      } catch (error) {
+        const message =
+          error instanceof PageError ? error.message : "Couldn't fetch the page"
+        return c.json({ error: message }, 422)
+      }
+    })
+  }
 
   for (const api of DEMO_APIS) {
     app.post(api.path, async (c) => {

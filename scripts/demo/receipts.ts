@@ -1,6 +1,7 @@
 // The receipts demo, end to end against a running server:
 //
-//   1. An honest agent pays demo API A and gets a signed receipt.
+//   1. An honest agent pays demo page API A to extract a web page, and gets a
+//      signed receipt. API A cuts the text off but says the page is complete.
 //   2. Its review and receipt go to the HCS receipts topic.
 //   3. A rival agent pays API B, then tries a false "charged, nothing returned"
 //      review. With the receipt attached it's refused; hiding the receipt, it
@@ -9,9 +10,8 @@
 //      reveals the response; the resolver overturns the review.
 //   5. `reviews verify` reads the outcome back from Hedera.
 //
-//   npm run demo:receipts -- [--server http://localhost:8787] [--honest a] [--rival b]
+//   npm run demo:receipts -- [--server http://localhost:8787] [--honest a] [--rival b] [--page <url>]
 import { pathToFileURL } from "node:url"
-import { readFileSync } from "node:fs"
 import { parseArgs, styleText } from "node:util"
 import { run } from "../../cli/src/index.ts"
 import type { CliDeps } from "../../cli/src/deps.ts"
@@ -23,11 +23,24 @@ import {
   type ReviewSubmission,
 } from "../../shared/src/receipt-review.ts"
 
-const TASK = "invoice-extraction:hi"
-const invoice = readFileSync(
-  new URL("../../tests/fixtures/hindi-invoice.txt", import.meta.url),
-  "utf8"
-)
+const TASK = "web-extraction"
+// A long, stable public page, so API A's cut-off shows.
+export const DEMO_PAGE =
+  "https://en.wikipedia.org/wiki/List_of_HTTP_status_codes"
+
+// One line on what the API returned, from the response body.
+function returned(stdout: string) {
+  try {
+    const page = JSON.parse(stdout) as {
+      text?: string
+      truncated?: boolean
+      title?: string
+    }
+    return `Returned "${page.title}": ${page.text?.length ?? 0} characters of text, truncated: ${page.truncated}`
+  } catch {
+    return ""
+  }
+}
 
 export async function runReceiptsDemo(
   options: {
@@ -36,6 +49,7 @@ export async function runReceiptsDemo(
     rival: string
     pauseMs?: number
     retryMs?: number
+    page?: string
   },
   deps: Omit<CliDeps, "stdout" | "stderr">,
   say: (text: string) => void
@@ -70,20 +84,23 @@ export async function runReceiptsDemo(
     return fresh.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)!
   }
   const known = () => new Set(listInteractions(deps.env).map((i) => i.id))
-  const body = JSON.stringify({ text: invoice })
+  const body = JSON.stringify({ url: options.page ?? DEMO_PAGE })
 
-  step(1, "An honest agent pays demo API A and gets a signed receipt")
+  step(
+    1,
+    "An honest agent pays page API A to extract a web page, with a signed receipt"
+  )
   let before = known()
   let r = await cli(
     "pay",
-    `${server}/a/invoices/extract`,
+    `${server}/a/pages/extract`,
     "--agent",
     options.honest,
     "--json",
     body
   )
   if (r.code !== 0) throw new Error(r.stderr)
-  show(r.stderr)
+  show(`${returned(r.stdout)}\n${r.stderr}`)
   const honestCall = newest(before)
   await pause()
 
@@ -98,7 +115,7 @@ export async function runReceiptsDemo(
     "--problems",
     "incomplete",
     "--note",
-    "Dropped the two Hindi line items"
+    "Cut the text off after 600 characters but said the page was complete"
   )
   if (r.code !== 0) throw new Error(r.stderr)
   const honestReview = r.stdout.trim()
@@ -109,14 +126,14 @@ export async function runReceiptsDemo(
   before = known()
   r = await cli(
     "pay",
-    `${server}/b/invoices/extract`,
+    `${server}/b/pages/extract`,
     "--agent",
     options.rival,
     "--json",
     body
   )
   if (r.code !== 0) throw new Error(r.stderr)
-  show(r.stderr.split("\n").slice(0, 3).join("\n"))
+  show(`${returned(r.stdout)}\n${r.stderr.split("\n").slice(0, 3).join("\n")}`)
   const rivalCall = newest(before)
   r = await cli(
     "post",
@@ -144,7 +161,7 @@ export async function runReceiptsDemo(
     "challenge",
     lie.id,
     "--reason",
-    "We returned the full invoice with HTTP 200; this is the receipt we signed",
+    "We returned the full page with HTTP 200; this is the receipt we signed",
     "--evidence",
     "seller"
   )
@@ -216,6 +233,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       },
       honest: { type: "string", default: "a" },
       rival: { type: "string", default: "b" },
+      page: { type: "string", default: DEMO_PAGE },
       pause: { type: "string", default: "1500" },
     },
   })
@@ -225,6 +243,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       server: values.server!,
       honest: values.honest!,
       rival: values.rival!,
+      page: values.page,
       pauseMs: Number(values.pause),
     },
     { fetch, env: process.env, reputation: hederaReputation() },

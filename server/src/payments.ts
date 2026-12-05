@@ -10,12 +10,13 @@ import { paymentMiddleware } from "@x402/hono"
 import { HEDERA_TESTNET } from "../../shared/src/networks.ts"
 import type { ServerConfig } from "./config.ts"
 import { DEMO_APIS } from "./demo-apis.ts"
+import { PAGE_APIS } from "./pages.ts"
 
 const NETWORK = HEDERA_TESTNET.id as Network
 
 export function demoApiRoutes(config: ServerConfig): RoutesConfig {
   return Object.fromEntries(
-    DEMO_APIS.map((api) => [
+    [...DEMO_APIS, ...PAGE_APIS].map((api) => [
       `POST ${api.path}`,
       {
         accepts: {
