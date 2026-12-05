@@ -12,7 +12,7 @@ import {
 } from "../../shared/src/receipt-review.ts"
 
 export const TASK = "web-extraction"
-// A long, stable public page, so the competitor's cut-off shows.
+// A long, stable public page, so QuickScrape's cut-off shows.
 export const DEMO_PAGE =
   "https://en.wikipedia.org/wiki/List_of_HTTP_status_codes"
 export const HONEST_SELLER_API = "/b/pages/extract"
@@ -136,7 +136,7 @@ export function kit(
     return json as { id: string; signed: string; hcs: { url: string } | null }
   }
 
-  // The full attack, as the competitor's agent: buy from Scrapper Merch API,
+  // The full attack, as QuickScrape's agent: buy from Scrapper Merch API,
   // try the lie with the receipt (refused), then without it (accepted).
   async function fakeReview(agent: string, page?: string) {
     const call = await buy(agent, HONEST_SELLER_API, page)
@@ -163,7 +163,7 @@ export function kit(
     return lie
   }
 
-  // The honest review, as a customer's agent: buy from the competitor and
+  // The honest review, as a customer's agent: buy from QuickScrape API and
   // say what happened.
   async function honestReview(agent: string, page?: string) {
     const call = await buy(agent, COMPETITOR_API, page)

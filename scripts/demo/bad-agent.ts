@@ -1,4 +1,4 @@
-// The competitor's agent, for a live demo next to the seller's dashboard.
+// QuickScrape's agent (the competitor), for a live demo next to the seller's dashboard.
 //
 //   1. Buys one call from Scrapper Merch API and posts a fake review,
 //      "charged me, returned nothing", hiding the receipt.
@@ -42,7 +42,7 @@ export async function runBadAgent(
   const { ui } = k
   const site = options.site.replace(/\/$/, "")
 
-  ui.title("The competitor's agent")
+  ui.title("QuickScrape's agent (a competitor)")
   say(
     "   It wants to pull customers away from Scrapper Merch API with a fake review."
   )

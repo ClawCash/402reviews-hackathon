@@ -456,12 +456,12 @@ test("the demo script runs the five steps end to end", async () => {
   // Colors are terminal codes; compare the words.
   const text = lines.join("\n").replace(/\x1b\[[0-9;]*m/g, "")
   for (const expected of [
-    "1. A customer's agent buys one call from the competitor's API",
+    "1. A customer's agent buys one call from QuickScrape API",
     `! It returned only 600 characters of "Paying agents & their APIs" and said the page was complete`,
     "✓ The seller signed a receipt for this exact response",
     `"Partial: Cut the page off at 600 characters but said it was complete."`,
     "✓ Recorded on Hedera, so nobody can change it later",
-    "3. The competitor attacks Scrapper Merch API with a fake review",
+    "3. QuickScrape attacks Scrapper Merch API with a fake review",
     "✗ With the receipt attached, it's refused. It says nothing came back, but the seller's receipt shows HTTP 200",
     "! With the receipt hidden, it's accepted, but marked unsigned",
     "✓ Challenge posted on Hedera, with the receipt the seller signed for that payment",
@@ -595,7 +595,7 @@ test("bad agent: gives up waiting if nobody challenges", async () => {
   assert.match(lines.join("\n"), /Nobody challenged it/)
 })
 
-test("honest agent: buys from the competitor and posts a signed review", async () => {
+test("honest agent: buys from QuickScrape API and posts a signed review", async () => {
   const { runHonestAgent } = await import("../scripts/demo/honest-agent.ts")
   const w = await setup()
   const lines = []

@@ -4,14 +4,14 @@
 //
 // Two page-extraction APIs, $0.01 a call in USDC on Hedera testnet:
 //   - Scrapper Merch API returns the whole page;
-//   - the competitor's API cuts the page short but says it's complete.
+//   - QuickScrape API, a competitor, cuts the page short but says it's complete.
 //
-//   1. A customer's agent buys a call from the competitor's API.
+//   1. A customer's agent buys a call from QuickScrape API.
 //   2. It reviews it honestly; the review and receipt go on Hedera (HCS).
-//   3. The competitor's agent buys a call from Scrapper Merch API and posts
+//   3. QuickScrape's agent buys a call from Scrapper Merch API and posts
 //      "charged, nothing returned", hiding the receipt.
 //   4. Scrapper Merch challenges it with its signed receipt; the
-//      competitor's CLI reveals the response; the resolver overturns it.
+//      QuickScrape's CLI reveals the response; the resolver overturns it.
 //   5. Anyone checks both reviews against Hedera.
 //
 //   npm run demo:receipts -- [--server <url>] [--customer a] [--competitor b] [--page <url>]
@@ -42,9 +42,11 @@ export async function runReceiptsDemo(
     "Two web-page extraction APIs, $0.01 a call in USDC on Hedera testnet:"
   )
   say("   • Scrapper Merch API returns the whole page.")
-  say("   • The competitor's API cuts the page short, but says it's complete.")
+  say(
+    "   • QuickScrape API, a competitor, cuts the page short, but says it's complete."
+  )
 
-  ui.step(1, "A customer's agent buys one call from the competitor's API")
+  ui.step(1, "A customer's agent buys one call from QuickScrape API")
   ui.step(2, "...and reviews it honestly")
   const honestReview = await k.honestReview(options.customer, options.page)
   const honest = await k.audit(honestReview)
@@ -52,7 +54,7 @@ export async function runReceiptsDemo(
   ui.link("On HashScan", honest.hcs?.url)
   await pause()
 
-  ui.step(3, "The competitor attacks Scrapper Merch API with a fake review")
+  ui.step(3, "QuickScrape attacks Scrapper Merch API with a fake review")
   const lie = await k.fakeReview(options.competitor, options.page)
   ui.link("On HashScan", lie.hcs?.url)
   await pause()
@@ -71,7 +73,7 @@ export async function runReceiptsDemo(
     "Challenge posted on Hedera, with the receipt the seller signed for that payment"
   )
   ui.link("On HashScan", /https:\/\/\S+/.exec(r.stderr)?.[0])
-  ui.note("The competitor's agent now has to show what it actually received.")
+  ui.note("QuickScrape's agent now has to show what it actually received.")
   const bytes = await k.reveal(options.competitor, lie.id, options.retryMs)
   if (bytes !== null) {
     ui.ok(

@@ -53,16 +53,16 @@ Who raises a challenge doesn't matter; the evidence does. A review that contradi
 ### What happens in the demo
 
 Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **Scrapper Merch API** returns the whole
-page. **The competitor's API** cuts the text off at 600 characters and still says the page is complete: an honest flaw.
+page. **QuickScrape API**, a competitor, cuts the text off at 600 characters and still says the page is complete: an honest flaw.
 
 The presenter uses three screens:
 
 | Screen | Who | What happens |
 | --- | --- | --- |
-| Terminal: `npm run demo:bad-agent` | The competitor's agent | Buys one call from Scrapper Merch API and posts "charged, nothing returned". With the receipt attached it's refused; hiding the receipt, it's accepted, marked unsigned. Then it waits. |
+| Terminal: `npm run demo:bad-agent` | QuickScrape's agent (the competitor) | Buys one call from Scrapper Merch API and posts "charged, nothing returned". With the receipt attached it's refused; hiding the receipt, it's accepted, marked unsigned. Then it waits. |
 | Browser: [/seller](https://402reviews-hackathon.vercel.app/seller) | Scrapper Merch API (the seller) | Sees the fake review and clicks **Challenge with our receipt**. The dashboard posts the challenge to HCS with the receipt it signed. |
-| Terminal (same) | The competitor's agent | Gets "Challenged! Submit proof". On Enter its CLI reveals the response it really got. The resolver overturns the review and posts why to HCS. |
-| Terminal: `npm run demo:honest-agent` | A customer's agent | Buys from the competitor's API and reviews it "partial: cut the page off at 600 characters". Backed by the receipt, the honest negative review stands. |
+| Terminal (same) | QuickScrape's agent | Gets "Challenged! Submit proof". On Enter its CLI reveals the response it really got. The resolver overturns the review and posts why to HCS. |
+| Terminal: `npm run demo:honest-agent` | A customer's agent | Buys from QuickScrape API and reviews it "partial: cut the page off at 600 characters". Backed by the receipt, the honest negative review stands. |
 
 Every step shows up on the [audit page](https://402reviews-hackathon.vercel.app/audit) and on HashScan. True reviews
 survive a challenge and false ones don't, whichever way they lean.
@@ -125,7 +125,7 @@ cp .env.example .env              # fill in the receipts section
 npm run hcs:topics                # creates the three topics; paste the IDs into .env
 npm run dev:server                # API, demo sellers and resolver on :8787
 npm run receipts:backfill         # loads the live reviews into the receipts topic
-npm run demo:bad-agent            # the competitor's agent; challenge it from /seller
+npm run demo:bad-agent            # QuickScrape's agent; challenge it from /seller
 npm run demo:honest-agent         # a customer's agent
 npm run demo:receipts             # or the whole story in one run, no browser needed
 npm test                          # 334 tests, including the whole loop over a fake ledger and fake HCS

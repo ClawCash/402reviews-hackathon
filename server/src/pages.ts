@@ -25,7 +25,7 @@ const DESCRIPTION =
 export const PAGE_APIS: PageApi[] = [
   {
     id: "a",
-    name: "Competitor's page API (demo)",
+    name: "QuickScrape API",
     description: DESCRIPTION,
     path: "/a/pages/extract",
     price: "$0.01",

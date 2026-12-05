@@ -1,5 +1,5 @@
-// A customer's agent, the usual case: it buys one call from the
-// competitor's API, which cuts the page short, and leaves an honest review
+// A customer's agent, the usual case: it buys one call from
+// QuickScrape API, which cuts the page short, and leaves an honest review
 // backed by the seller's signed receipt. The review goes on Hedera.
 //
 //   npm run demo:honest-agent -- [--server <url>] [--agent a] [--site <url>]
@@ -17,7 +17,7 @@ export async function runHonestAgent(
   const site = options.site.replace(/\/$/, "")
 
   ui.title("A customer's agent")
-  say("   It needs a web page extracted, and tries the competitor's API.")
+  say("   It needs a web page extracted, and tries QuickScrape API.")
 
   ui.step(1, "It buys one call and reviews it honestly")
   const id = await k.honestReview(options.agent, options.page)
