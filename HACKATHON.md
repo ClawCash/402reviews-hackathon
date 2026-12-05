@@ -1,7 +1,7 @@
 # 402reviews at ETHGlobal Agentic Markets: receipts on Hedera
 
-ETHGlobal Agentic Markets, December 3 to 10, 2026 (async). Continuity track, with Built on Hedera as the partner
-prize.
+ETHGlobal Agentic Markets (async). Continuity track, with Built on Hedera as the partner prize. **We submit today,
+December 5.**
 
 **Old vs new.** This repo is 402reviews copied with its full history. Everything up to the tag
 [`pre-hackathon`](https://github.com/ClawCash/402reviews-hackathon/tree/pre-hackathon) (commit `67383d1`, December 1)
@@ -9,7 +9,7 @@ existed before the event. Everything after it is hackathon work. The original Mu
 [docs/hackathon.md](docs/hackathon.md).
 
 - [The proposal](#the-proposal)
-- [Build guide](#build-guide): run it, code map, what we add and where, Hedera setup, split, timeline
+- [Build guide](#build-guide): what ships today, run it, code map, where things go, Hedera setup, split, order
 - [Submission checklist](#submission-checklist)
 
 ## The proposal
@@ -118,6 +118,22 @@ signature, and signing is an honest seller's defense against false reviews.
 
 ## Build guide
 
+### What ships today
+
+The demo loop, end to end, and nothing it doesn't need:
+
+1. Receipt format with sign and verify.
+2. A test seller that signs a receipt on every paid call (reuse the Mumbai demo APIs, already behind x402).
+3. Reviewer side: save the response and receipt on the paid call, and reveal it on challenge.
+4. HCS topics `receipts` and `challenges`, a publisher, and existing reviews backfilled as unsigned.
+5. Challenge, reveal and resolution: the resolver checks the hash and the signature and posts the result.
+6. `verify` script and HashScan links. A simple audit page if there's time.
+7. README, video, submission.
+
+Described in the proposal but built after today: the `keys` topic with payout-wallet authorization (today the seller's
+key comes from its 402 response), emailing reviewers, the 72-hour deadline, judgment calls by a neutral auditor,
+publishing to npm, and receipts in the live `prepare_review`.
+
 ### Ground rules
 
 - **Production stays untouched.** The live API and site deploy from `ClawCash/forge-agentic-cli`, not this repo. The
@@ -125,7 +141,7 @@ signature, and signing is an honest seller's defense against false reviews.
   public endpoints to backfill the log.
 - **No keys in the repo, ever.** It's public. Hedera and wallet keys go in `.env` (git-ignored) or the deployment's
   variables. Each of us sets up our own keys; nobody shares theirs.
-- **Testnet first**, then mainnet for the demo once it works end to end.
+- **Testnet.** Switch to mainnet only if the loop works and there's time left.
 - Small commits with plain messages saying what changed. Tests next to every part.
 
 ### Run it
@@ -185,37 +201,34 @@ npm run dev:app          # the site (Next.js), in another terminal
 - Variable names to use: `HEDERA_NETWORK` (`testnet` or `mainnet`), `HEDERA_OPERATOR_ID`, `HEDERA_OPERATOR_KEY`,
   `RECEIPTS_TOPIC_ID`, `CHALLENGES_TOPIC_ID`, `KEYS_TOPIC_ID`. Add them to `.env.example` without values.
 
-### Who builds what (proposed, confirm before starting)
+### Who builds what today
 
-- **Akshay:** the seller side and the reviewer side. The receipt format and signing in `shared/src/receipt.ts`, the
-  seller SDK, the reviewer helper with reveal, and the test seller.
-- **Akshat:** the Hedera side and the server. Topics and publisher, the `prepare_review` checks, backfill, resolver,
-  audit page and `verify`.
-- The receipt format is the contract between the two halves: agree on it first (day one), then build in parallel.
+- **Akshay:** the seller side and the reviewer side. The test seller signing receipts, and the reviewer helper with
+  reveal.
+- **Akshat:** the Hedera side. Topics, publisher, backfill, resolver, `verify`, then README, video and submission.
+- The receipt format in `shared/src/receipt.ts` is the contract between the two halves. It lands first, then we build
+  in parallel.
 
-### Timeline
+### Order
 
-Submissions close December 10; check the exact time on the ETHGlobal dashboard.
-
-| Day | Akshay | Akshat |
-| --- | --- | --- |
-| Dec 5–6 | Receipt format, sign and verify, with tests | Testnet topics, publisher, backfill of existing reviews |
-| Dec 7 | Seller SDK on the test seller | `prepare_review` takes receipts and checks them |
-| Dec 8 | Reviewer helper: capture and reveal | Resolver and the challenge flow |
-| Dec 9 | CLI commands; end-to-end run with Akshat | Audit page, `verify`; switch to mainnet |
-| Dec 10 | Demo video | README and submission |
+1. **Receipt format** (`shared/src/receipt.ts`), with tests. Both halves start from it.
+2. **In parallel:** Akshay puts receipts on the test seller and builds capture and reveal; Akshat creates the testnet
+   topics, the publisher and the backfill.
+3. **Challenge loop:** challenge, reveal, resolver, result on HashScan.
+4. **End-to-end run** of the demo, together.
+5. **Ship:** `verify` script, README, record the video, submit. Leave at least two hours for this.
 
 ## Submission checklist
 
 - [ ] Public repo with this file and the README separating old work from new (tag `pre-hackathon`).
-- [ ] New Hedera work is real and visible: HCS topics on mainnet, linked on HashScan.
+- [ ] New Hedera work is real and visible: HCS topics linked on HashScan.
 - [ ] Existing reviews loaded into the `receipts` topic.
 - [ ] Demo video under 5 minutes, following the demo above.
 - [ ] ETHGlobal submission on the continuity track, with Built on Hedera as the partner prize.
 
 ### Open decisions
 
-- [ ] Who builds what (proposal above).
+- [ ] Confirm the exact submission time on the ETHGlobal dashboard.
 - [ ] Add the Uniswap continuity prize ($2,000, two $1,000 places)? Only idea that fits: check market-data APIs against
       Uniswap pool prices. Needs a `FEEDBACK.md` and Uniswap's feedback form.
 - [ ] Confirm in the ETHGlobal Discord which prizes the continuity track can enter.
