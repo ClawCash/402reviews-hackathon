@@ -30,7 +30,13 @@ const invoice = readFileSync(
 )
 
 export async function runReceiptsDemo(
-  options: { server: string; honest: string; rival: string; pauseMs?: number },
+  options: {
+    server: string
+    honest: string
+    rival: string
+    pauseMs?: number
+    retryMs?: number
+  },
   deps: Omit<CliDeps, "stdout" | "stderr">,
   say: (text: string) => void
 ) {
@@ -144,8 +150,14 @@ export async function runReceiptsDemo(
   )
   if (r.code !== 0) throw new Error(r.stderr)
   show(r.stderr)
-  r = await cli("reveal", "--agent", options.rival)
-  show(r.stderr)
+  // Normally the server answers once the challenge is open; if the mirror
+  // node is slow, keep checking for up to 30 seconds.
+  for (let i = 0; i < 15; i++) {
+    r = await cli("reveal", "--agent", options.rival)
+    if (r.stderr.trim()) break
+    await new Promise((resolve) => setTimeout(resolve, options.retryMs ?? 2000))
+  }
+  show(r.stderr || "No open challenge reached the resolver in time.")
   await pause()
 
   step(5, "Anyone can check the outcome against Hedera")

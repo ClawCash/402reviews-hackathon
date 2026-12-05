@@ -1,6 +1,11 @@
 // An in-memory HCS: a publisher that appends to topics, and a mirror node
 // that serves them in the mirror node's REST format (base64, paginated).
-export function memoryHcs({ pageSize = 2, start = 1731000000 } = {}) {
+// `lagMs` hides new messages for a while, like the real mirror node.
+export function memoryHcs({
+  pageSize = 2,
+  start = 1731000000,
+  lagMs = 0,
+} = {}) {
   const topics = new Map()
   let clock = start
   const append = (topicId, message, payer = "0.0.1000") => {
@@ -16,6 +21,7 @@ export function memoryHcs({ pageSize = 2, start = 1731000000 } = {}) {
         typeof message === "string" ? message : JSON.stringify(message)
       ).toString("base64"),
       chunk_info: null,
+      visibleAt: Date.now() + lagMs,
     })
     return sequence
   }
@@ -34,7 +40,9 @@ export function memoryHcs({ pageSize = 2, start = 1731000000 } = {}) {
       const u = new URL(url)
       const match = /^\/api\/v1\/topics\/([\d.]+)\/messages$/.exec(u.pathname)
       if (!match) return new Response("{}", { status: 404 })
-      const all = topics.get(match[1]) ?? []
+      const all = (topics.get(match[1]) ?? [])
+        .filter((m) => m.visibleAt <= Date.now())
+        .map(({ visibleAt, ...m }) => m)
       const gt = /^gt:(\d+)$/.exec(u.searchParams.get("sequencenumber") ?? "")
       const after = gt ? Number(gt[1]) : 0
       const page = all

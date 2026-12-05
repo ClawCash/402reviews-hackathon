@@ -25,7 +25,7 @@ const TOPICS = { receipts: "0.0.7001", challenges: "0.0.7002" }
 const START = 1_800_000_000 // HCS consensus clock (seconds)
 const WINDOW_MS = 60_000
 
-async function setup() {
+async function setup({ lagMs = 0 } = {}) {
   const sellerKey = generatePrivateKey()
   const honestKey = generatePrivateKey()
   const rivalKey = generatePrivateKey()
@@ -34,7 +34,7 @@ async function setup() {
   const ledger = fakeLedger({
     accounts: { [honest]: "0.0.5001", [rival]: "0.0.5003" },
   })
-  const hcs = memoryHcs({ start: START })
+  const hcs = memoryHcs({ start: START, lagMs })
   const mirror = {
     attempts: 1,
     delayMs: 0,
@@ -72,6 +72,7 @@ async function setup() {
       mirror,
       sellerKeyFor: lookup,
       now,
+      mirrorWaitMs: 50,
     },
   })
   const agent = (name, key) => {
@@ -449,4 +450,21 @@ test("the demo script runs the five steps end to end", async () => {
   assert.match(text, /Outcome: overturned, the review stops counting/)
   assert.equal(w.store.review(result.lie).status, "not_counted")
   assert.equal(w.store.review(result.honestReview).status, "counted")
+})
+
+test("a challenge waits for the mirror node, so the reveal works straight after", async () => {
+  const w = await setup({ lagMs: 300 })
+  const lie = await postLieWithoutReceipt(w)
+  const challenged = await w.seller.cli(
+    "challenge",
+    lie.id,
+    "--reason",
+    "Prove it",
+    "--evidence",
+    "seller"
+  )
+  assert.equal(challenged.code, 0, challenged.stderr)
+  assert.equal(w.store.review(lie.id).status, "challenged")
+  const revealed = await w.rival.cli("reveal", "--agent", "rival")
+  assert.match(revealed.stderr, /→ overturned/)
 })

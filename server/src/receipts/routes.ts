@@ -45,6 +45,9 @@ export interface ReceiptRoutesDeps {
   // The receipt key a seller announces in its 402 response, or null.
   sellerKeyFor: (url: string) => Promise<string | null>
   now?: () => Date
+  // How long a challenge post waits for the mirror node (20 × 1 s).
+  mirrorWaits?: number
+  mirrorWaitMs?: number
 }
 
 const Sha = z.string().regex(/^sha256:[0-9a-f]{64}$/)
@@ -287,8 +290,19 @@ export function receiptRoutes(deps: ReceiptRoutesDeps) {
         ? {}
         : { evidence: parsed.data.evidence }),
     })
-    await deps.resolver?.tick().catch(() => {})
-    return c.json({ hcs: links(posted) }, 201)
+    // The mirror node shows a message a few seconds after consensus. Answer
+    // once the resolver has opened the challenge, so the reviewer can reveal
+    // straight away.
+    const opened = () =>
+      deps.store.challenges().some((ch) => ch.sequence === posted.sequence)
+    for (let i = 0; deps.resolver && i < (deps.mirrorWaits ?? 20); i++) {
+      await deps.resolver.tick().catch(() => {})
+      if (opened()) break
+      await new Promise((resolve) =>
+        setTimeout(resolve, deps.mirrorWaitMs ?? 1000)
+      )
+    }
+    return c.json({ hcs: links(posted), opened: opened() }, 201)
   })
 
   // Open challenges, for the reviewer's CLI to reveal automatically.
