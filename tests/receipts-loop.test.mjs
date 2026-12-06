@@ -625,3 +625,30 @@ test("honest agent: buys from QuickScrape API and posts a signed review", async 
   )
   assert.equal(w.store.review(result.review).signed, "signed")
 })
+
+test("honest agent: waits for the mirror node before checking the review on Hedera", async () => {
+  const { runHonestAgent } = await import("../scripts/demo/honest-agent.ts")
+  const w = await setup({ lagMs: 300 })
+  const lines = []
+  await runHonestAgent(
+    {
+      server: BASE,
+      agent: "honest",
+      site: "https://audit.example",
+      page: "https://news.example/article",
+      retryMs: 50,
+    },
+    {
+      fetch: (url, init) => w.app.request(url.toString(), init),
+      env: {
+        AGENT_HONEST_PRIVATE_KEY: w.honest.key,
+        REVIEWS_HOME: mkdtempSync(join(tmpdir(), "honest-agent-")),
+      },
+      mirror: w.mirror,
+    },
+    (line) => lines.push(line)
+  )
+  const text = lines.join("\n").replace(/\x1b\[[0-9;]*m/g, "")
+  assert.match(text, /On Hedera, unchanged since review time/)
+  assert.doesNotMatch(text, /Not found on the HCS/)
+})

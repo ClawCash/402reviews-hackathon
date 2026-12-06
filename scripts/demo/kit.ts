@@ -224,11 +224,20 @@ export function kit(
     return decision
   }
 
-  async function verify(label: string, id: string) {
-    const r = await cli("verify", id, "--output", "json")
-    const result = JSON.parse(r.stdout) as {
-      status: string
-      checks: { ok: boolean; text: string }[]
+  // The mirror node shows a new HCS message a few seconds after consensus, so
+  // a review posted a moment ago reads as "not found". Check again until it
+  // shows up, for up to about 20 s, before printing the result.
+  async function verify(label: string, id: string, retryMs = 2000) {
+    type Result = { status: string; checks: { ok: boolean; text: string }[] }
+    let result: Result
+    for (let attempt = 1; ; attempt++) {
+      const r = await cli("verify", id, "--output", "json")
+      result = JSON.parse(r.stdout) as Result
+      const notOnHederaYet = result.checks.some(
+        (check) => !check.ok && check.text.startsWith("Not found on the HCS")
+      )
+      if (!notOnHederaYet || attempt >= 10) break
+      await new Promise((resolve) => setTimeout(resolve, retryMs))
     }
     const status =
       result.status === "counted"

@@ -8,7 +8,14 @@ import { parseArgs } from "node:util"
 import { DEFAULT_SITE, DEMO_PAGE, type DemoDeps, kit } from "./kit.ts"
 
 export async function runHonestAgent(
-  options: { server: string; agent: string; site: string; page?: string },
+  options: {
+    server: string
+    agent: string
+    site: string
+    page?: string
+    // Wait between checks while the mirror node catches up.
+    retryMs?: number
+  },
   deps: DemoDeps,
   say: (text: string) => void
 ) {
@@ -27,7 +34,7 @@ export async function runHonestAgent(
   ui.link("On HashScan", review.hcs?.url)
 
   ui.step(2, "Anyone can check it against Hedera, without trusting 402reviews")
-  await k.verify("The review", id)
+  await k.verify("The review", id, options.retryMs)
   return { review: id }
 }
 

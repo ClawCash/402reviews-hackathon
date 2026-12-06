@@ -89,8 +89,8 @@ export async function runReceiptsDemo(
     5,
     "Anyone can check both reviews against Hedera, without trusting 402reviews"
   )
-  await k.verify("The fake review", lie.id)
-  await k.verify("The honest review", honestReview)
+  await k.verify("The fake review", lie.id, options.retryMs)
+  await k.verify("The honest review", honestReview, options.retryMs)
   return { honestReview, lie: lie.id }
 }
 
