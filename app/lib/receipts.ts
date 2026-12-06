@@ -169,6 +169,25 @@ export const endpointOf = (url: string) => {
   }
 }
 
+// Names of the demo APIs on the receipts server (server/src/pages.ts and
+// server/src/demo-apis.ts), so a list reads "Scraper API" instead of a URL.
+const DEMO_API_NAMES: Record<string, string> = {
+  "/a/pages/extract": "QuickScrape API",
+  "/b/pages/extract": "Scraper API",
+  "/a/invoices/extract": "Demo Invoice API A",
+  "/b/invoices/extract": "Demo Invoice API B",
+}
+
+export const apiName = (url: string): string | null => {
+  try {
+    const u = new URL(url)
+    if (new URL(RECEIPTS_API_URL).host !== u.host) return null
+    return DEMO_API_NAMES[u.pathname] ?? null
+  } catch {
+    return null
+  }
+}
+
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", {
     day: "numeric",

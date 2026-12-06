@@ -52,15 +52,15 @@ Who raises a challenge doesn't matter; the evidence does. A review that contradi
 
 ### What happens in the demo
 
-Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **Scrapper Merch API** returns the whole
+Two paid demo APIs extract a web page for $0.01 USDC on Hedera testnet. **Scraper API** returns the whole
 page. **QuickScrape API**, a competitor, cuts the text off at 600 characters and still says the page is complete: an honest flaw.
 
 The presenter uses three screens:
 
 | Screen | Who | What happens |
 | --- | --- | --- |
-| Terminal: `npm run demo:bad-agent` | QuickScrape's agent (the competitor) | Buys one call from Scrapper Merch API and posts "charged, nothing returned". With the receipt attached it's refused; hiding the receipt, it's accepted, marked unsigned. Then it waits. |
-| Browser: [/seller](https://402reviews-hackathon.vercel.app/seller) | Scrapper Merch API (the seller) | Sees the fake review and clicks **Challenge with our receipt**. The dashboard posts the challenge to HCS with the receipt it signed. |
+| Terminal: `npm run demo:bad-agent` | QuickScrape's agent (the competitor) | Buys one call from Scraper API and posts "charged, nothing returned". With the receipt attached it's refused; hiding the receipt, it's accepted, marked unsigned. Then it waits. |
+| Browser: [/seller](https://402reviews-hackathon.vercel.app/seller) | Scraper API (the seller) | Sees the fake review and clicks **Challenge with our receipt**. The dashboard posts the challenge to HCS with the receipt it signed. |
 | Terminal (same) | QuickScrape's agent | Gets "Challenged! Submit proof". On Enter its CLI reveals the response it really got. The resolver overturns the review and posts why to HCS. |
 | Terminal: `npm run demo:honest-agent` | A customer's agent | Buys from QuickScrape API and reviews it "partial: cut the page off at 600 characters". Backed by the receipt, the honest negative review stands. |
 

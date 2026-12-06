@@ -136,7 +136,7 @@ export function kit(
     return json as { id: string; signed: string; hcs: { url: string } | null }
   }
 
-  // The full attack, as QuickScrape's agent: buy from Scrapper Merch API,
+  // The full attack, as QuickScrape's agent: buy from Scraper API,
   // try the lie with the receipt (refused), then without it (accepted).
   async function fakeReview(agent: string, page?: string) {
     const call = await buy(agent, HONEST_SELLER_API, page)

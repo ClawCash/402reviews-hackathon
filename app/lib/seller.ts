@@ -2,7 +2,7 @@
 // of it, and challenging one with the receipt the seller signed.
 import { getReview, RECEIPTS_API_URL, type ReviewAudit } from "@/lib/receipts"
 
-// The demo seller's API (Scrapper Merch API); SELLER_API_PATHS overrides it.
+// The demo seller's API (Scraper API); SELLER_API_PATHS overrides it.
 export const SELLER_PATHS = (process.env.SELLER_API_PATHS ?? "/b/pages/extract")
   .split(",")
   .map((p) => p.trim())

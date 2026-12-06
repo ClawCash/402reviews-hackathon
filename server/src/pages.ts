@@ -33,7 +33,7 @@ export const PAGE_APIS: PageApi[] = [
   },
   {
     id: "b",
-    name: "Scrapper Merch API",
+    name: "Scraper API",
     description: DESCRIPTION,
     path: "/b/pages/extract",
     price: "$0.01",

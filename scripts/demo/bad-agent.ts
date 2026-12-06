@@ -1,6 +1,6 @@
 // QuickScrape's agent (the competitor), for a live demo next to the seller's dashboard.
 //
-//   1. Buys one call from Scrapper Merch API and posts a fake review,
+//   1. Buys one call from Scraper API and posts a fake review,
 //      "charged me, returned nothing", hiding the receipt.
 //   2. Waits. The presenter opens the seller's dashboard (/seller) and clicks
 //      Challenge.
@@ -44,10 +44,10 @@ export async function runBadAgent(
 
   ui.title("QuickScrape's agent (a competitor)")
   say(
-    "   It wants to pull customers away from Scrapper Merch API with a fake review."
+    "   It wants to pull customers away from Scraper API with a fake review."
   )
 
-  ui.step(1, "It buys one call from Scrapper Merch API")
+  ui.step(1, "It buys one call from Scraper API")
   const lie = await k.fakeReview(options.agent, options.page)
   ui.link("Audit page", `${site}/audit/${lie.id}`)
   ui.link("On HashScan", lie.hcs?.url)
